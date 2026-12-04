@@ -82,7 +82,14 @@ class Heading extends Widget {
 					'selectors' => array( $title => 'color: {{VALUE}};' ),
 				),
 			),
-			ControlGroups::typography( 'typography', $title )
+			ControlGroups::typography( 'typography', $title ),
+			ControlGroups::text_shadow(
+				$title,
+				array(
+					'tab'     => 'style',
+					'section' => __( 'Title', 'kbroo-studio' ),
+				)
+			)
 		);
 	}
 

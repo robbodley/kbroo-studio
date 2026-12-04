@@ -130,6 +130,17 @@ final class Layout {
 					),
 					'selectors'            => array( '{{WRAPPER}} > .kbroo-container > .kbroo-row' => 'align-items: {{VALUE}};' ),
 				),
+				'reverse_order_tablet' => $layout + array(
+					'type'        => 'switcher',
+					'label'       => __( 'Reverse columns on tablet', 'kbroo-studio' ),
+					'default'     => '',
+				),
+				'reverse_order_mobile' => $layout + array(
+					'type'        => 'switcher',
+					'label'       => __( 'Reverse columns on mobile', 'kbroo-studio' ),
+					'description' => __( 'Shows the last column first where the columns stack.', 'kbroo-studio' ),
+					'default'     => '',
+				),
 				'html_tag'         => $layout + array(
 					'type'    => 'select',
 					'label'   => __( 'HTML tag', 'kbroo-studio' ),

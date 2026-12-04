@@ -1854,6 +1854,32 @@
 		return iconData.libraries[ library ] && iconData.libraries[ library ][ match[ 2 ] ] ? { library: library, name: match[ 2 ] } : null;
 	}
 
+	/* Inline SVG markup for an icons setting, for widget renderers (twin of
+	 * Icons::svg()). '' until the icons have loaded; the canvas is redrawn
+	 * then. */
+	window.KbrooStudio = window.KbrooStudio || {};
+	window.KbrooStudio.iconMarkup = function ( value ) {
+		if ( value && value.library === 'svg' && value.value && value.value.url ) {
+			return '<img class="kbroo-icon kbroo-icon--image" src="' + window.KbrooStudio.esc( value.value.url ) + '" alt="" />';
+		}
+		if ( ! value || ! value.value ) {
+			return '';
+		}
+		if ( ! iconData ) {
+			loadIcons().then( renderCanvas ).catch( function () {} );
+			return '';
+		}
+		var found = findIcon( value );
+		if ( ! found ) {
+			return '';
+		}
+		var data = iconData.libraries[ found.library ][ found.name ];
+		return (
+			'<svg class="kbroo-icon kbroo-icon--' + found.name + '" viewBox="0 0 ' + data[ 0 ] + ' ' + data[ 1 ] +
+			'" aria-hidden="true" focusable="false" fill="currentColor"><path d="' + window.KbrooStudio.esc( data[ 2 ] ) + '"/></svg>'
+		);
+	};
+
 	function iconSvg( library, name ) {
 		var data = iconData.libraries[ library ][ name ];
 		var ns = 'http://www.w3.org/2000/svg';
@@ -3888,6 +3914,11 @@
 		if ( section.isInner ) {
 			classes.push( 'kbroo-section--inner' );
 		}
+		[ 'tablet', 'mobile' ].forEach( function ( device ) {
+			if ( s[ 'reverse_order_' + device ] === 'yes' ) {
+				classes.push( 'kbroo-section--reverse-' + device );
+			}
+		} );
 		var sectionEl = el(
 			tag,
 			{

@@ -71,6 +71,7 @@ abstract class Widget {
 				ControlGroups::advanced( '_' ),
 				ControlGroups::element_width(),
 				ControlGroups::flex_item(),
+				ControlGroups::position(),
 				ControlGroups::border( '{{WRAPPER}}', array( 'tab' => 'advanced' ), '_border' ),
 				ControlGroups::box_shadow( '{{WRAPPER}}', array( 'tab' => 'advanced' ), '_box_shadow' ),
 				ControlGroups::background(

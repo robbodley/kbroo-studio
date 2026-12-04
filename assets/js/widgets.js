@@ -150,13 +150,32 @@
 
 	var BUTTON_SIZES = [ 'xs', 'sm', 'md', 'lg', 'xl' ];
 
+	/**
+	 * Inline SVG for an icons setting, or '' while the icons are loading
+	 * (the editor sets KbrooStudio.iconMarkup and redraws once they are in).
+	 */
+	function iconMarkup( value ) {
+		return window.KbrooStudio.iconMarkup ? window.KbrooStudio.iconMarkup( value ) : '';
+	}
+
+	/** Twin of Button::content(). */
+	function buttonContent( text, icon, align ) {
+		var svg = iconMarkup( icon );
+		var html = '<span class="kbroo-button__text">' + esc( text ) + '</span>';
+		if ( ! svg ) {
+			return html;
+		}
+		icon = '<span class="kbroo-button__icon">' + svg + '</span>';
+		return '<span class="kbroo-button__content">' + ( align === 'right' ? html + icon : icon + html ) + '</span>';
+	}
+
 	renderers.button = function ( s ) {
 		var size = BUTTON_SIZES.indexOf( s.size ) > -1 ? s.size : 'sm';
 		var link = linkAttributes( s.link );
 		var tag = link ? 'a' : 'span';
 		return (
 			'<div class="kbroo-button-wrapper"><' + tag + ' class="kbroo-button kbroo-button--' + size + '"' + link + '>' +
-			'<span class="kbroo-button__text">' + esc( s.text ) + '</span></' + tag + '></div>'
+			buttonContent( s.text, s.selected_icon, s.icon_align ) + '</' + tag + '></div>'
 		);
 	};
 

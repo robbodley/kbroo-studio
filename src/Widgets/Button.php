@@ -8,6 +8,7 @@
 namespace KbrooStudio\Widgets;
 
 use KbrooStudio\ControlGroups;
+use KbrooStudio\Icons;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -71,6 +72,31 @@ class Button extends Widget {
 					),
 					'selectors'            => array( '{{WRAPPER}} .kbroo-button-wrapper' => 'align-items: {{VALUE}};' ),
 				),
+				'selected_icon' => $content + array(
+					'type'    => 'icons',
+					'label'   => __( 'Icon', 'kbroo-studio' ),
+					'default' => array(
+						'value'   => '',
+						'library' => '',
+					),
+				),
+				'icon_align'    => $content + array(
+					'type'    => 'select',
+					'label'   => __( 'Icon position', 'kbroo-studio' ),
+					'default' => 'left',
+					'options' => array(
+						'left'  => __( 'Before the text', 'kbroo-studio' ),
+						'right' => __( 'After the text', 'kbroo-studio' ),
+					),
+				),
+				'icon_indent'   => $content + array(
+					'type'      => 'slider',
+					'label'     => __( 'Icon spacing', 'kbroo-studio' ),
+					'units'     => array( 'px' ),
+					'min'       => 0,
+					'max'       => 50,
+					'selectors' => array( '{{WRAPPER}} .kbroo-button__content' => 'gap: {{SIZE}}{{UNIT}};' ),
+				),
 				'size'  => $content + array(
 					'type'    => 'select',
 					'label'   => __( 'Size', 'kbroo-studio' ),
@@ -125,8 +151,10 @@ class Button extends Widget {
 					'selectors' => array( $hovered => 'border-color: {{VALUE}};' ),
 				),
 			),
+			ControlGroups::text_shadow( $button, $normal ),
 			ControlGroups::hover_animation( $button, $hover ),
-			ControlGroups::border( $button )
+			ControlGroups::border( $button ),
+			ControlGroups::box_shadow( $button, $normal, 'button_box_shadow' )
 		);
 	}
 
@@ -136,11 +164,28 @@ class Button extends Widget {
 		$tag  = '' === $link ? 'span' : 'a';
 
 		return sprintf(
-			'<div class="kbroo-button-wrapper"><%1$s class="kbroo-button kbroo-button--%2$s"%3$s><span class="kbroo-button__text">%4$s</span></%1$s></div>',
+			'<div class="kbroo-button-wrapper"><%1$s class="kbroo-button kbroo-button--%2$s"%3$s>%4$s</%1$s></div>',
 			$tag,
 			$size,
 			$link,
-			esc_html( $settings['text'] )
+			self::content( $settings['text'], $settings['selected_icon'] ?? null, (string) ( $settings['icon_align'] ?? '' ) )
 		);
+	}
+
+	/**
+	 * A button's text with its icon before or after it. Also used by the
+	 * Form and Price table widgets. The JavaScript twin is buttonContent()
+	 * in widgets.js.
+	 *
+	 * @param mixed $icon Icons setting.
+	 */
+	public static function content( string $text, $icon, string $align = 'left' ): string {
+		$svg  = Icons::svg( $icon );
+		$html = '<span class="kbroo-button__text">' . esc_html( $text ) . '</span>';
+		if ( '' === $svg ) {
+			return $html;
+		}
+		$icon = '<span class="kbroo-button__icon">' . $svg . '</span>';
+		return '<span class="kbroo-button__content">' . ( 'right' === $align ? $html . $icon : $icon . $html ) . '</span>';
 	}
 }

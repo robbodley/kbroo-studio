@@ -255,6 +255,46 @@ final class ControlGroups {
 	}
 
 	/**
+	 * Text shadow (Elementor's text_shadow group). Elementor keeps it in one
+	 * value, { horizontal, vertical, blur, color }; here each part has a
+	 * control, named <prefix>_text_shadow_<part>. The Elementor converter
+	 * splits it.
+	 */
+	public static function text_shadow( string $selector, array $base = array(), string $prefix = 'text_shadow' ): array {
+		$p      = $prefix . '_text_shadow';
+		$on     = array( 'condition' => array_merge( $base['condition'] ?? array(), array( $p . '_type' => 'yes' ) ) ) + $base;
+		$slider = function ( string $label, $default, int $min, int $max ) use ( $on ) {
+			return $on + array(
+				'type'    => 'slider',
+				'label'   => $label,
+				'units'   => array( 'px' ),
+				'min'     => $min,
+				'max'     => $max,
+				'default' => array(
+					'unit' => 'px',
+					'size' => $default,
+				),
+			);
+		};
+		return array(
+			$p . '_type'       => $base + array(
+				'type'    => 'switcher',
+				'label'   => __( 'Text shadow', 'kbroo-studio' ),
+				'default' => '',
+			),
+			$p . '_horizontal' => $slider( __( 'Horizontal', 'kbroo-studio' ), 0, -100, 100 ),
+			$p . '_vertical'   => $slider( __( 'Vertical', 'kbroo-studio' ), 0, -100, 100 ),
+			$p . '_blur'       => $slider( __( 'Blur', 'kbroo-studio' ), 10, 0, 100 ),
+			$p . '_color'      => $on + array(
+				'type'      => 'color',
+				'label'     => __( 'Shadow colour', 'kbroo-studio' ),
+				'default'   => '#0000004d',
+				'selectors' => array( $selector => "text-shadow: {{{$p}_horizontal.SIZE}}px {{{$p}_vertical.SIZE}}px {{{$p}_blur.SIZE}}px {{VALUE}};" ),
+			),
+		);
+	}
+
+	/**
 	 * Background controls in Elementor's shape: a type (classic colour and
 	 * image, gradient or video) and its settings, e.g. background_background,
 	 * background_color, background_image, background_gradient_angle.
@@ -680,6 +720,8 @@ final class ControlGroups {
 					'selectors' => array( $selector => 'mix-blend-mode: {{VALUE}};' ),
 				),
 			),
+			// Elementor's CSS filters on the overlay (css_filters_*).
+			self::css_filters( $selector, $has + $base ),
 			self::background( $hover_selector, $hover, 'background_overlay_hover' ),
 			array(
 				'background_overlay_hover_opacity'    => $has_hov + $hover + $opacity + array(
@@ -844,6 +886,74 @@ final class ControlGroups {
 				),
 				'condition'  => array( '_element_width' => 'initial' ),
 				'selectors'  => array( '{{WRAPPER}}' => 'width: {{SIZE}}{{UNIT}};' ),
+			),
+		);
+	}
+
+	/**
+	 * A widget's position (Elementor's _position group): in the flow, or
+	 * absolute (placed over its column or container) or fixed (placed on
+	 * the screen), moved from a side by an offset, with a z-index.
+	 */
+	public static function position(): array {
+		$base   = array(
+			'tab'     => 'advanced',
+			'section' => __( 'Position', 'kbroo-studio' ),
+		);
+		$placed = array( 'condition' => array( '_position!' => '' ) ) + $base;
+		$offset = function ( string $label, string $side, string $orientation, string $edge ) use ( $placed ) {
+			return array( 'condition' => array( '_position!' => '', $orientation => $edge ) ) + $placed + array(
+				'type'       => 'slider',
+				'label'      => $label,
+				'units'      => array( 'px', '%', 'vw', 'vh' ),
+				'min'        => -1000,
+				'max'        => 1000,
+				'responsive' => true,
+				'default'    => array(
+					'unit' => 'px',
+					'size' => 0,
+				),
+				'selectors'  => array( '{{WRAPPER}}' => $side . ': {{SIZE}}{{UNIT}};' ),
+			);
+		};
+		$sides  = function ( string $label, string $start, string $end ) use ( $placed ) {
+			return $placed + array(
+				'type'    => 'select',
+				'label'   => $label,
+				'default' => 'start',
+				'options' => array(
+					'start' => $start,
+					'end'   => $end,
+				),
+			);
+		};
+		return array(
+			'_position'             => $base + array(
+				'type'                 => 'select',
+				'label'                => __( 'Position', 'kbroo-studio' ),
+				'default'              => '',
+				'options'              => array(
+					''         => __( 'Default', 'kbroo-studio' ),
+					'absolute' => __( 'Absolute (over its column or container)', 'kbroo-studio' ),
+					'fixed'    => __( 'Fixed (on the screen)', 'kbroo-studio' ),
+				),
+				'selectors_dictionary' => array(
+					'absolute' => 'position: absolute; z-index: 1;',
+					'fixed'    => 'position: fixed; z-index: 1;',
+				),
+				'selectors'            => array( '{{WRAPPER}}' => '{{VALUE}}' ),
+			),
+			'_offset_orientation_h' => $sides( __( 'Horizontal from', 'kbroo-studio' ), __( 'Left', 'kbroo-studio' ), __( 'Right', 'kbroo-studio' ) ),
+			'_offset_x'             => $offset( __( 'Offset', 'kbroo-studio' ), 'left', '_offset_orientation_h', 'start' ),
+			'_offset_x_end'         => $offset( __( 'Offset', 'kbroo-studio' ), 'right', '_offset_orientation_h', 'end' ),
+			'_offset_orientation_v' => $sides( __( 'Vertical from', 'kbroo-studio' ), __( 'Top', 'kbroo-studio' ), __( 'Bottom', 'kbroo-studio' ) ),
+			'_offset_y'             => $offset( __( 'Offset', 'kbroo-studio' ), 'top', '_offset_orientation_v', 'start' ),
+			'_offset_y_end'         => $offset( __( 'Offset', 'kbroo-studio' ), 'bottom', '_offset_orientation_v', 'end' ),
+			'_z_index'              => $base + array(
+				'type'       => 'number',
+				'label'      => __( 'Z-index', 'kbroo-studio' ),
+				'responsive' => true,
+				'selectors'  => array( '{{WRAPPER}}' => 'z-index: {{VALUE}};' ),
 			),
 		);
 	}
@@ -1026,8 +1136,126 @@ final class ControlGroups {
 		return $data ? (string) wp_json_encode( $data ) : '';
 	}
 
+	/**
+	 * Scrolling effects (Elementor Pro's motion_fx scrolling settings):
+	 * the element moves up or down (vertical scroll) or sideways
+	 * (horizontal scroll) as it passes through the screen. frontend.js
+	 * reads them from data-kbroo-scroll.
+	 */
+	public static function scroll_effects( array $motion ): array {
+		$on     = array( 'condition' => array( 'motion_fx_motion_fx_scrolling' => 'yes' ) ) + $motion;
+		$fields = array(
+			'motion_fx_motion_fx_scrolling' => $motion + array(
+				'type'        => 'switcher',
+				'label'       => __( 'Scrolling effects', 'kbroo-studio' ),
+				'default'     => '',
+				'description' => __( 'Move as the page scrolls. Skipped for visitors who ask for reduced motion.', 'kbroo-studio' ),
+			),
+		);
+		$effects = array(
+			'translateY' => array(
+				__( 'Vertical scroll', 'kbroo-studio' ),
+				array(
+					''         => __( 'Up', 'kbroo-studio' ),
+					'negative' => __( 'Down', 'kbroo-studio' ),
+				),
+			),
+			'translateX' => array(
+				__( 'Horizontal scroll', 'kbroo-studio' ),
+				array(
+					''         => __( 'To the left', 'kbroo-studio' ),
+					'negative' => __( 'To the right', 'kbroo-studio' ),
+				),
+			),
+		);
+		foreach ( $effects as $name => $effect ) {
+			$p     = 'motion_fx_' . $name;
+			$shown = array( 'condition' => array( 'motion_fx_motion_fx_scrolling' => 'yes', $p . '_effect' => 'yes' ) ) + $motion;
+			$fields[ $p . '_effect' ]        = $on + array(
+				'type'    => 'switcher',
+				'label'   => $effect[0],
+				'default' => '',
+			);
+			$fields[ $p . '_direction' ]     = $shown + array(
+				'type'    => 'select',
+				'label'   => __( 'Direction', 'kbroo-studio' ),
+				'default' => '',
+				'options' => $effect[1],
+			);
+			$fields[ $p . '_speed' ]         = $shown + array(
+				'type'    => 'slider',
+				'label'   => __( 'Speed', 'kbroo-studio' ),
+				'units'   => array( 'px' ),
+				'min'     => 0,
+				'max'     => 10,
+				'step'    => 0.1,
+				'default' => array(
+					'unit' => 'px',
+					'size' => 4,
+				),
+			);
+			$fields[ $p . '_affectedRange' ] = $shown + array(
+				'type'        => 'text',
+				'label'       => __( 'Viewport (start-end %)', 'kbroo-studio' ),
+				'description' => __( 'Where on the screen it moves, from 0 (entering at the bottom) to 100 (leaving at the top), e.g. 0-100.', 'kbroo-studio' ),
+				'default'     => '',
+			);
+		}
+		$fields['motion_fx_devices'] = $on + array(
+			'type'    => 'multiselect',
+			'label'   => __( 'Apply on', 'kbroo-studio' ),
+			'default' => array( 'desktop', 'tablet' ),
+			'options' => array(
+				'desktop' => __( 'Desktop', 'kbroo-studio' ),
+				'tablet'  => __( 'Tablet', 'kbroo-studio' ),
+				'mobile'  => __( 'Mobile', 'kbroo-studio' ),
+			),
+		);
+		return $fields;
+	}
+
+	/**
+	 * The data-kbroo-scroll value for an element's scrolling effects, or ''
+	 * when it has none.
+	 */
+	public static function scroll_data( array $settings ): string {
+		if ( 'yes' !== ( $settings['motion_fx_motion_fx_scrolling'] ?? '' ) ) {
+			return '';
+		}
+		$data = array();
+		foreach ( array( 'y' => 'motion_fx_translateY', 'x' => 'motion_fx_translateX' ) as $axis => $p ) {
+			if ( 'yes' !== ( $settings[ $p . '_effect' ] ?? '' ) ) {
+				continue;
+			}
+			$speed = $settings[ $p . '_speed' ]['size'] ?? '';
+			$range = array( 0, 100 );
+			if ( preg_match( '/^\s*(\d{1,3})\s*-\s*(\d{1,3})\s*$/', (string) ( $settings[ $p . '_affectedRange' ] ?? '' ), $m ) ) {
+				$range = array( min( 100, (int) $m[1] ), min( 100, (int) $m[2] ) );
+			}
+			$data[ $axis ] = array(
+				'speed'   => is_numeric( $speed ) ? max( 0, min( 10, 0 + $speed ) ) : 4,
+				'reverse' => 'negative' === ( $settings[ $p . '_direction' ] ?? '' ),
+				'range'   => $range[0] < $range[1] ? $range : array( 0, 100 ),
+			);
+		}
+		if ( ! $data ) {
+			return '';
+		}
+		$devices         = $settings['motion_fx_devices'] ?? array( 'desktop', 'tablet' );
+		$data['devices'] = array_values( array_intersect( is_array( $devices ) ? $devices : array(), array( 'desktop', 'tablet', 'mobile' ) ) );
+		return (string) wp_json_encode( $data );
+	}
+
 	/** Entrance animations, by Elementor name. */
-	const ENTRANCE_ANIMATIONS = array( 'fadeIn', 'fadeInUp', 'fadeInDown', 'fadeInLeft', 'fadeInRight', 'zoomIn', 'slideInUp', 'slideInDown', 'slideInLeft', 'slideInRight' );
+	const ENTRANCE_ANIMATIONS = array(
+		'fadeIn', 'fadeInUp', 'fadeInDown', 'fadeInLeft', 'fadeInRight',
+		'zoomIn', 'zoomInUp', 'zoomInDown', 'zoomInLeft', 'zoomInRight',
+		'bounceIn', 'bounceInUp', 'bounceInDown', 'bounceInLeft', 'bounceInRight',
+		'slideInUp', 'slideInDown', 'slideInLeft', 'slideInRight',
+		'rotateIn', 'rotateInDownLeft', 'rotateInDownRight', 'rotateInUpLeft', 'rotateInUpRight',
+		'lightSpeedIn', 'rollIn',
+		'bounce', 'flash', 'pulse', 'rubberBand', 'shake', 'headShake', 'swing', 'tada', 'wobble', 'jello',
+	);
 
 	/**
 	 * The Advanced tab every element has.
@@ -1121,6 +1349,7 @@ final class ControlGroups {
 
 		return array_merge(
 			$before,
+			self::scroll_effects( $motion ),
 			self::mouse_effects( $motion ),
 			Visibility::controls(),
 			array(

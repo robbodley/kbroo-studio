@@ -1954,3 +1954,25 @@ input[type="checkbox"].kb-switch:focus-visible {
 .kbroo-column-inner > .kb-column-empty {
 	flex-basis: 100%;
 }
+
+/* Reverse columns in the tablet and mobile previews (see frontend.css). */
+:where(.kb-canvas-wrap[data-device="tablet"]) .kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(1) { order: 10; }
+:where(.kb-canvas-wrap[data-device="tablet"]) .kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(2) { order: 9; }
+:where(.kb-canvas-wrap[data-device="tablet"]) .kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(3) { order: 8; }
+:where(.kb-canvas-wrap[data-device="tablet"]) .kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(4) { order: 7; }
+:where(.kb-canvas-wrap[data-device="tablet"]) .kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(5) { order: 6; }
+:where(.kb-canvas-wrap[data-device="tablet"]) .kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(6) { order: 5; }
+:where(.kb-canvas-wrap[data-device="tablet"]) .kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(7) { order: 4; }
+:where(.kb-canvas-wrap[data-device="tablet"]) .kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(8) { order: 3; }
+:where(.kb-canvas-wrap[data-device="tablet"]) .kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(9) { order: 2; }
+:where(.kb-canvas-wrap[data-device="tablet"]) .kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(10) { order: 1; }
+:where(.kb-canvas-wrap[data-device="mobile"]) .kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(1) { order: 10; }
+:where(.kb-canvas-wrap[data-device="mobile"]) .kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(2) { order: 9; }
+:where(.kb-canvas-wrap[data-device="mobile"]) .kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(3) { order: 8; }
+:where(.kb-canvas-wrap[data-device="mobile"]) .kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(4) { order: 7; }
+:where(.kb-canvas-wrap[data-device="mobile"]) .kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(5) { order: 6; }
+:where(.kb-canvas-wrap[data-device="mobile"]) .kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(6) { order: 5; }
+:where(.kb-canvas-wrap[data-device="mobile"]) .kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(7) { order: 4; }
+:where(.kb-canvas-wrap[data-device="mobile"]) .kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(8) { order: 3; }
+:where(.kb-canvas-wrap[data-device="mobile"]) .kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(9) { order: 2; }
+:where(.kb-canvas-wrap[data-device="mobile"]) .kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(10) { order: 1; }

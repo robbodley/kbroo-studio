@@ -15,6 +15,8 @@
  *
  * - Background slideshows (data-kbroo-slideshow): fade through the images.
  * - Mouse effects (data-kbroo-mouse): follow or tilt towards the pointer.
+ * - Scrolling effects (data-kbroo-scroll): move up, down or sideways as
+ *   the page scrolls.
  * - Counters (data-kbroo-counter): count up when they scroll into view.
  * - Load more (data-kbroo-load-more): fetch the next page of a posts grid
  *   and add its posts below, on a click or when the button scrolls into
@@ -96,6 +98,77 @@
 		}, duration );
 	}
 
+	/* Mouse and scrolling effects both move an element with the CSS
+	 * translate property; each keeps its own part, added together here. */
+	function applyTranslate( element ) {
+		var track = element.kbrooTrack || [ 0, 0 ];
+		var scroll = element.kbrooScroll || [ 0, 0 ];
+		element.style.translate = ( track[ 0 ] + scroll[ 0 ] ).toFixed( 1 ) + 'px ' + ( track[ 1 ] + scroll[ 1 ] ).toFixed( 1 ) + 'px';
+	}
+
+	/* Scrolling effects -------------------------------------------------- */
+
+	/* Elementor's vertical and horizontal scroll: as the element passes
+	 * through the screen (0% entering at the bottom, 100% leaving at the
+	 * top, held at the ends of its viewport range), it moves
+	 * (50 - percent) * speed pixels, the other way when reversed. */
+	function initScrollEffects() {
+		var elements = Array.prototype.slice.call( document.querySelectorAll( '[data-kbroo-scroll]' ) );
+		if ( ! elements.length || reduceMotion ) {
+			return;
+		}
+		var items = elements.map( function ( element ) {
+			var options = {};
+			try {
+				options = JSON.parse( element.getAttribute( 'data-kbroo-scroll' ) || '{}' );
+			} catch ( e ) {}
+			return { element: element, options: options };
+		} );
+		function device() {
+			return window.innerWidth <= 767 ? 'mobile' : window.innerWidth <= 1024 ? 'tablet' : 'desktop';
+		}
+		function offset( effect, percent ) {
+			if ( ! effect ) {
+				return 0;
+			}
+			var range = effect.range || [ 0, 100 ];
+			var at = Math.min( range[ 1 ], Math.max( range[ 0 ], percent ) );
+			var value = ( 50 - at ) * ( Number( effect.speed ) || 0 );
+			return effect.reverse ? -value : value;
+		}
+		var frame = 0;
+		function update() {
+			frame = 0;
+			var now = device();
+			var height = window.innerHeight;
+			items.forEach( function ( item ) {
+				var devices = item.options.devices || [ 'desktop', 'tablet' ];
+				if ( devices.indexOf( now ) < 0 ) {
+					if ( item.element.kbrooScroll ) {
+						item.element.kbrooScroll = null;
+						applyTranslate( item.element );
+					}
+					return;
+				}
+				// Measured without the scroll movement, so it does not chase itself.
+				var moved = item.element.kbrooScroll || [ 0, 0 ];
+				var box = item.element.getBoundingClientRect();
+				var top = box.top - moved[ 1 ];
+				var percent = ( ( height - top ) / ( height + box.height ) ) * 100;
+				item.element.kbrooScroll = [ offset( item.options.x, percent ), offset( item.options.y, percent ) ];
+				applyTranslate( item.element );
+			} );
+		}
+		function schedule() {
+			if ( ! frame ) {
+				frame = requestAnimationFrame( update );
+			}
+		}
+		window.addEventListener( 'scroll', schedule, { passive: true } );
+		window.addEventListener( 'resize', schedule );
+		update();
+	}
+
 	/* Mouse effects ------------------------------------------------------ */
 
 	function initMouseEffects() {
@@ -131,7 +204,8 @@
 					var tilt = item.options.tilt;
 					if ( track ) {
 						var move = track.speed * 10 * ( track.reverse ? 1 : -1 );
-						item.element.style.translate = ( x * move ).toFixed( 1 ) + 'px ' + ( y * move ).toFixed( 1 ) + 'px';
+						item.element.kbrooTrack = [ x * move, y * move ];
+						applyTranslate( item.element );
 					}
 					if ( tilt ) {
 						var turn = tilt.speed * 2.5 * ( tilt.reverse ? -1 : 1 );
@@ -752,6 +826,7 @@
 			initClicks();
 			Array.prototype.forEach.call( document.querySelectorAll( '[data-kbroo-slideshow]' ), initSlideshow );
 			initMouseEffects();
+			initScrollEffects();
 			initCounters();
 			Array.prototype.forEach.call( document.querySelectorAll( '[data-kbroo-load-more]' ), initLoadMore );
 			stopMobileAutoplay();
