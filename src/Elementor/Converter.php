@@ -86,7 +86,7 @@ final class Converter {
 	);
 
 	/** Elementor settings with no visible effect, left out of the report. */
-	const QUIET_SETTINGS = array( '_column_size', 'structure', 'typography_typography', 'background_background', 'pa_condition_repeater', '_skin', 'slides_name', 'motion_fx_devices', 'background_slideshow_lazyload', 'classes' );
+	const QUIET_SETTINGS = array( '_column_size', 'structure', 'typography_typography', 'background_background', 'pa_condition_repeater', '_skin', 'slides_name', 'background_slideshow_lazyload', 'classes', '_timestamp_', '__fa4_migrated' );
 
 	/** Elementor's flex item settings, saved without the "_" by some versions. */
 	const FLEX_ITEM = array( 'align_self', 'order', 'order_custom', 'size', 'grow', 'shrink' );
@@ -281,6 +281,7 @@ final class Converter {
 			}
 		}
 		$settings = $this->box_shadows( $this->flex_item( $settings ) );
+		$settings = $this->motion_fx( $this->position( $settings ) );
 		// Background slideshows only fade, as Elementor's default does.
 		$transition = $settings['background_slideshow_slide_transition'] ?? '';
 		if ( is_string( $transition ) && '' !== $transition && 'fade' !== $transition && 'slideshow' === ( $settings['background_background'] ?? '' ) ) {
@@ -291,6 +292,43 @@ final class Converter {
 			&& ! ControlGroups::has_hover_animation( $settings['hover_animation'] ) ) {
 			$this->drop( 'hover animation ' . $settings['hover_animation'] );
 			$settings['hover_animation'] = '';
+		}
+		return $settings;
+	}
+
+	/**
+	 * Absolute and fixed positions: the offsets are only read when the
+	 * element is positioned, so left over ones are dropped quietly.
+	 */
+	private function position( array $settings ): array {
+		$positioned = false;
+		foreach ( array( '', '_tablet', '_mobile' ) as $device ) {
+			$positioned = $positioned || in_array( $settings[ '_position' . $device ] ?? '', array( 'absolute', 'fixed' ), true );
+		}
+		if ( $positioned ) {
+			return $settings;
+		}
+		foreach ( array_keys( $settings ) as $key ) {
+			if ( preg_match( '/^_offset_(x|y|orientation_h|orientation_v)(_end)?(_tablet|_mobile)?$/', (string) $key ) ) {
+				unset( $settings[ $key ] );
+			}
+		}
+		return $settings;
+	}
+
+	/**
+	 * Scrolling effects: Elementor's viewport range is a slider with two
+	 * handles ({ sizes: { start, end } }); here it is "start-end".
+	 */
+	private function motion_fx( array $settings ): array {
+		foreach ( array( 'translateY', 'translateX' ) as $effect ) {
+			$key   = 'motion_fx_' . $effect . '_affectedRange';
+			$range = $settings[ $key ] ?? null;
+			if ( is_array( $range ) ) {
+				$start            = $range['sizes']['start'] ?? 0;
+				$end              = $range['sizes']['end'] ?? 100;
+				$settings[ $key ] = is_numeric( $start ) && is_numeric( $end ) && ( 0 != $start || 100 != $end ) ? (int) $start . '-' . (int) $end : ''; // phpcs:ignore Universal.Operators.StrictComparisons
+			}
 		}
 		return $settings;
 	}
@@ -325,15 +363,22 @@ final class Converter {
 	}
 
 	/**
-	 * Elementor keeps a box shadow in one value, { horizontal, vertical,
-	 * blur, spread, color }; Kbroo Studio has a control for each part.
+	 * Elementor keeps a box or text shadow in one value, { horizontal,
+	 * vertical, blur, spread, color }; Kbroo Studio has a control for each part.
 	 */
 	private function box_shadows( array $settings ): array {
-		foreach ( array( 'box_shadow', '_box_shadow' ) as $prefix ) {
-			$key   = $prefix . '_box_shadow';
-			$value = $settings[ $key ] ?? null;
+		// Any group: box_shadow, _box_shadow, button_box_shadow, image_box_shadow,
+		// text_shadow (text_shadow_text_shadow, without a spread)...
+		$keys = array();
+		foreach ( array_keys( $settings ) as $key ) {
+			if ( preg_match( '/_(box|text)_shadow$/', (string) $key ) && is_array( $settings[ $key ] ) ) {
+				$keys[] = (string) $key;
+			}
+		}
+		foreach ( $keys as $key ) {
+			$value = $settings[ $key ];
 			unset( $settings[ $key ] );
-			if ( ! is_array( $value ) || 'yes' !== ( $settings[ $key . '_type' ] ?? '' ) ) {
+			if ( 'yes' !== ( $settings[ $key . '_type' ] ?? '' ) ) {
 				continue;
 			}
 			foreach ( array( 'horizontal', 'vertical', 'blur', 'spread' ) as $part ) {
@@ -396,6 +441,12 @@ final class Converter {
 			}
 		}
 		unset( $settings['height'], $settings['custom_height'], $settings['custom_height_tablet'], $settings['custom_height_mobile'] );
+		// Reverse columns: Elementor saves "reverse-tablet" / "reverse-mobile".
+		foreach ( array( 'tablet', 'mobile' ) as $device ) {
+			if ( ! empty( $settings[ 'reverse_order_' . $device ] ) ) {
+				$settings[ 'reverse_order_' . $device ] = 'yes';
+			}
+		}
 		return $settings;
 	}
 
@@ -516,6 +567,9 @@ final class Converter {
 			if ( 'form' === $type ) {
 				$settings = $this->form( $settings );
 			}
+			if ( 'button' === $type || 'form' === $type ) {
+				$settings = self::button_icon( 'form' === $type ? 'button_' : '', $settings );
+			}
 			if ( 'image' === $type ) {
 				$settings = $this->image_size( $settings );
 			}
@@ -531,6 +585,18 @@ final class Converter {
 			}
 			if ( 'nav-menu' === $type && 'none' === ( $settings['pointer'] ?? '' ) ) {
 				$settings['pointer'] = '';
+			}
+			if ( 'price-table' === $type ) {
+				$settings = $this->price_table( $settings );
+			}
+			if ( 'icon-list' === $type ) {
+				// Newer Elementor versions name the icon's side by writing direction.
+				foreach ( array( '', '_tablet', '_mobile' ) as $device ) {
+					$side = $settings[ 'icon_self_align' . $device ] ?? null;
+					if ( in_array( $side, array( 'start', 'end' ), true ) ) {
+						$settings[ 'icon_self_align' . $device ] = 'start' === $side ? 'left' : 'right';
+					}
+				}
 			}
 			if ( in_array( $type, array( 'icon-box', 'image-box' ), true ) ) {
 				$settings = $this->box( $settings );
@@ -648,6 +714,12 @@ final class Converter {
 	 */
 	private function dynamic_tags( array $settings ): array {
 		foreach ( self::tags_in( $settings ) as $key => $tag ) {
+			// A link to the site's home page: filled in with this site's address.
+			if ( 'site-url' === $tag ) {
+				$link             = is_array( $settings[ $key ] ?? null ) ? $settings[ $key ] : array();
+				$settings[ $key ] = array( 'url' => home_url( '/' ) ) + $link;
+				continue;
+			}
 			$this->drop( 'dynamic tag ' . $tag . ' (shows the saved ' . $key . ' instead)' );
 		}
 		unset( $settings['__dynamic__'] );
@@ -865,6 +937,58 @@ final class Converter {
 	}
 
 	/**
+	 * Price table: features saved by older Elementor versions keep their
+	 * icon as a class string (item_icon), and the fractional part's size is
+	 * named with a hyphen (fractional-part_size).
+	 */
+	private function price_table( array $settings ): array {
+		foreach ( (array) ( $settings['features_list'] ?? array() ) as $i => $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+			if ( empty( $item['selected_item_icon']['value'] ) && ! empty( $item['item_icon'] ) && is_string( $item['item_icon'] ) ) {
+				$item['selected_item_icon'] = array(
+					'value'   => $item['item_icon'],
+					'library' => '',
+				);
+			}
+			unset( $item['item_icon'], $item['__fa4_migrated'] );
+			$settings['features_list'][ $i ] = $item;
+		}
+		foreach ( array( '', '_tablet', '_mobile' ) as $device ) {
+			if ( isset( $settings[ 'fractional-part_size' . $device ] ) ) {
+				$settings[ 'fractional_part_size' . $device ] = $settings[ 'fractional-part_size' . $device ];
+				unset( $settings[ 'fractional-part_size' . $device ] );
+			}
+		}
+		$animation = $settings['button_hover_animation'] ?? '';
+		if ( is_string( $animation ) && '' !== $animation && ! ControlGroups::has_hover_animation( $animation ) ) {
+			$this->drop( 'hover animation ' . $animation );
+			$settings['button_hover_animation'] = '';
+		}
+		return $settings;
+	}
+
+	/**
+	 * A button's icon side: older Elementor versions say left or right,
+	 * newer ones row or row-reverse (icon first or last).
+	 *
+	 * @param string $prefix "" for the Button widget, "button_" for a form's button.
+	 */
+	private static function button_icon( string $prefix, array $settings ): array {
+		$key   = $prefix . 'icon_align';
+		$sides = array(
+			'row'         => 'left',
+			'row-reverse' => 'right',
+		);
+		$value = $settings[ $key ] ?? null;
+		if ( is_string( $value ) && isset( $sides[ $value ] ) ) {
+			$settings[ $key ] = $sides[ $value ];
+		}
+		return $settings;
+	}
+
+	/**
 	 * Elementor's form stores ticked boxes in fields as "true".
 	 */
 	private function form( array $settings ): array {
@@ -909,6 +1033,8 @@ final class Converter {
 			'icon-box'     => array( 'icon', 'selected_icon' ),
 			'social-icons' => array( 'social', 'social_icon' ),
 			'icon-list'    => array( 'icon', 'selected_icon' ),
+			'button'       => array( 'icon', 'selected_icon' ),
+			'form'         => array( 'button_icon', 'selected_button_icon' ),
 		);
 		if ( ! isset( $pairs[ $type ] ) ) {
 			return $settings;

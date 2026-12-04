@@ -209,6 +209,7 @@ class IconList extends Widget {
 					'type'                 => 'select',
 					'label'                => __( 'Horizontal alignment', 'kbroo-studio' ),
 					'default'              => '',
+					'responsive'           => true,
 					'options'              => array(
 						''       => __( 'Default', 'kbroo-studio' ),
 						'left'   => __( 'Left', 'kbroo-studio' ),
@@ -222,6 +223,7 @@ class IconList extends Widget {
 					'type'      => 'select',
 					'label'     => __( 'Vertical alignment', 'kbroo-studio' ),
 					'default'   => '',
+					'responsive' => true,
 					'options'   => array(
 						''           => __( 'Default', 'kbroo-studio' ),
 						'flex-start' => __( 'Top', 'kbroo-studio' ),

@@ -206,6 +206,31 @@ class Form extends Widget {
 					'label'   => __( 'Text', 'kbroo-studio' ),
 					'default' => __( 'Send', 'kbroo-studio' ),
 				),
+				'selected_button_icon' => $button + array(
+					'type'    => 'icons',
+					'label'   => __( 'Icon', 'kbroo-studio' ),
+					'default' => array(
+						'value'   => '',
+						'library' => '',
+					),
+				),
+				'button_icon_align'    => $button + array(
+					'type'    => 'select',
+					'label'   => __( 'Icon position', 'kbroo-studio' ),
+					'default' => 'left',
+					'options' => array(
+						'left'  => __( 'Before the text', 'kbroo-studio' ),
+						'right' => __( 'After the text', 'kbroo-studio' ),
+					),
+				),
+				'button_icon_indent'   => $button + array(
+					'type'      => 'slider',
+					'label'     => __( 'Icon spacing', 'kbroo-studio' ),
+					'units'     => array( 'px' ),
+					'min'       => 0,
+					'max'       => 100,
+					'selectors' => array( '{{WRAPPER}} .kbroo-form__button .kbroo-button__content' => 'gap: {{SIZE}}{{UNIT}};' ),
+				),
 				'button_size'  => $button + array(
 					'type'    => 'select',
 					'label'   => __( 'Size', 'kbroo-studio' ),
@@ -555,7 +580,7 @@ class Form extends Widget {
 		$html       .= sprintf(
 			'<div class="kbroo-form__field kbroo-form__field--submit"><button type="submit" class="kbroo-button kbroo-button--%1$s kbroo-form__button">%2$s</button></div>',
 			$button_size,
-			esc_html( $settings['button_text'] )
+			Button::content( (string) $settings['button_text'], $settings['selected_button_icon'] ?? null, (string) ( $settings['button_icon_align'] ?? '' ) )
 		);
 
 		// A message after a submission without JavaScript.

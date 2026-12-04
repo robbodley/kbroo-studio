@@ -81,6 +81,34 @@
 	width: 100%;
 }
 
+/* Reverse columns (Elementor's reverse_order_tablet / _mobile): on that
+   device only, the last column comes first. */
+@media (min-width: 768px) and (max-width: 1024px) {
+	.kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(1) { order: 10; }
+	.kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(2) { order: 9; }
+	.kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(3) { order: 8; }
+	.kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(4) { order: 7; }
+	.kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(5) { order: 6; }
+	.kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(6) { order: 5; }
+	.kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(7) { order: 4; }
+	.kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(8) { order: 3; }
+	.kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(9) { order: 2; }
+	.kbroo-section--reverse-tablet > .kbroo-container > .kbroo-row > :nth-child(10) { order: 1; }
+}
+
+@media (max-width: 767px) {
+	.kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(1) { order: 10; }
+	.kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(2) { order: 9; }
+	.kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(3) { order: 8; }
+	.kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(4) { order: 7; }
+	.kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(5) { order: 6; }
+	.kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(6) { order: 5; }
+	.kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(7) { order: 4; }
+	.kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(8) { order: 3; }
+	.kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(9) { order: 2; }
+	.kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(10) { order: 1; }
+}
+
 /* Flexbox containers, as Elementor's: the outer element carries padding,
    background and border; the inner one lays out the children. A container
    is a column of items unless set to a row. Width is a variable per device
@@ -467,6 +495,35 @@
 	.kbroo-animated[data-kbroo-animation="slideInDown"] { animation-name: kbroo-slideInDown; }
 	.kbroo-animated[data-kbroo-animation="slideInLeft"] { animation-name: kbroo-slideInLeft; }
 	.kbroo-animated[data-kbroo-animation="slideInRight"] { animation-name: kbroo-slideInRight; }
+	.kbroo-animated[data-kbroo-animation="zoomInUp"] { animation-name: kbroo-zoomInUp; }
+	.kbroo-animated[data-kbroo-animation="zoomInDown"] { animation-name: kbroo-zoomInDown; }
+	.kbroo-animated[data-kbroo-animation="zoomInLeft"] { animation-name: kbroo-zoomInLeft; }
+	.kbroo-animated[data-kbroo-animation="zoomInRight"] { animation-name: kbroo-zoomInRight; }
+	.kbroo-animated[data-kbroo-animation="bounceIn"] { animation-name: kbroo-bounceIn; }
+	.kbroo-animated[data-kbroo-animation="bounceInUp"] { animation-name: kbroo-bounceInUp; }
+	.kbroo-animated[data-kbroo-animation="bounceInDown"] { animation-name: kbroo-bounceInDown; }
+	.kbroo-animated[data-kbroo-animation="bounceInLeft"] { animation-name: kbroo-bounceInLeft; }
+	.kbroo-animated[data-kbroo-animation="bounceInRight"] { animation-name: kbroo-bounceInRight; }
+	.kbroo-animated[data-kbroo-animation="rotateIn"] { animation-name: kbroo-rotateIn; }
+	.kbroo-animated[data-kbroo-animation="rotateInDownLeft"] { animation-name: kbroo-rotateInDownLeft; }
+	.kbroo-animated[data-kbroo-animation="rotateInDownRight"] { animation-name: kbroo-rotateInDownRight; }
+	.kbroo-animated[data-kbroo-animation="rotateInUpLeft"] { animation-name: kbroo-rotateInUpLeft; }
+	.kbroo-animated[data-kbroo-animation="rotateInUpRight"] { animation-name: kbroo-rotateInUpRight; }
+	.kbroo-animated[data-kbroo-animation="lightSpeedIn"] { animation-name: kbroo-lightSpeedIn; }
+	.kbroo-animated[data-kbroo-animation="rollIn"] { animation-name: kbroo-rollIn; }
+	.kbroo-animated[data-kbroo-animation="bounce"] { animation-name: kbroo-bounce; }
+	.kbroo-animated[data-kbroo-animation="flash"] { animation-name: kbroo-flash; }
+	.kbroo-animated[data-kbroo-animation="pulse"] { animation-name: kbroo-pulse; }
+	.kbroo-animated[data-kbroo-animation="rubberBand"] { animation-name: kbroo-rubberBand; }
+	.kbroo-animated[data-kbroo-animation="shake"] { animation-name: kbroo-shake; }
+	.kbroo-animated[data-kbroo-animation="headShake"] { animation-name: kbroo-headShake; }
+	.kbroo-animated[data-kbroo-animation="swing"] { animation-name: kbroo-swing; }
+	.kbroo-animated[data-kbroo-animation="tada"] { animation-name: kbroo-tada; }
+	.kbroo-animated[data-kbroo-animation="wobble"] { animation-name: kbroo-wobble; }
+	.kbroo-animated[data-kbroo-animation="jello"] { animation-name: kbroo-jello; }
+	.kbroo-animated[data-kbroo-animation="headShake"] { animation-timing-function: ease-in-out; }
+	.kbroo-animated[data-kbroo-animation="swing"] { transform-origin: top center; }
+	.kbroo-animated[data-kbroo-animation="jello"] { transform-origin: center; }
 }
 
 @keyframes kbroo-fadeIn { from { opacity: 0; } to { opacity: 1; } }
@@ -479,6 +536,32 @@
 @keyframes kbroo-slideInDown { from { visibility: visible; transform: translate3d(0, -100%, 0); } to { transform: none; } }
 @keyframes kbroo-slideInLeft { from { visibility: visible; transform: translate3d(-100%, 0, 0); } to { transform: none; } }
 @keyframes kbroo-slideInRight { from { visibility: visible; transform: translate3d(100%, 0, 0); } to { transform: none; } }
+@keyframes kbroo-zoomInUp { from { opacity: 0; transform: scale3d(0.1, 0.1, 0.1) translate3d(0, 1000px, 0); animation-timing-function: cubic-bezier(0.55, 0.055, 0.675, 0.19); } 60% { opacity: 1; transform: scale3d(0.475, 0.475, 0.475) translate3d(0, -60px, 0); animation-timing-function: cubic-bezier(0.175, 0.885, 0.32, 1); } }
+@keyframes kbroo-zoomInDown { from { opacity: 0; transform: scale3d(0.1, 0.1, 0.1) translate3d(0, -1000px, 0); animation-timing-function: cubic-bezier(0.55, 0.055, 0.675, 0.19); } 60% { opacity: 1; transform: scale3d(0.475, 0.475, 0.475) translate3d(0, 60px, 0); animation-timing-function: cubic-bezier(0.175, 0.885, 0.32, 1); } }
+@keyframes kbroo-zoomInLeft { from { opacity: 0; transform: scale3d(0.1, 0.1, 0.1) translate3d(-1000px, 0, 0); animation-timing-function: cubic-bezier(0.55, 0.055, 0.675, 0.19); } 60% { opacity: 1; transform: scale3d(0.475, 0.475, 0.475) translate3d(10px, 0, 0); animation-timing-function: cubic-bezier(0.175, 0.885, 0.32, 1); } }
+@keyframes kbroo-zoomInRight { from { opacity: 0; transform: scale3d(0.1, 0.1, 0.1) translate3d(1000px, 0, 0); animation-timing-function: cubic-bezier(0.55, 0.055, 0.675, 0.19); } 60% { opacity: 1; transform: scale3d(0.475, 0.475, 0.475) translate3d(-10px, 0, 0); animation-timing-function: cubic-bezier(0.175, 0.885, 0.32, 1); } }
+@keyframes kbroo-bounceIn { from, 20%, 40%, 60%, 80%, to { animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1); } 0% { opacity: 0; transform: scale3d(0.3, 0.3, 0.3); } 20% { transform: scale3d(1.1, 1.1, 1.1); } 40% { transform: scale3d(0.9, 0.9, 0.9); } 60% { opacity: 1; transform: scale3d(1.03, 1.03, 1.03); } 80% { transform: scale3d(0.97, 0.97, 0.97); } to { opacity: 1; transform: scale3d(1, 1, 1); } }
+@keyframes kbroo-bounceInUp { from, 60%, 75%, 90%, to { animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1); } from { opacity: 0; transform: translate3d(0, 3000px, 0); } 60% { opacity: 1; transform: translate3d(0, -20px, 0); } 75% { transform: translate3d(0, 10px, 0); } 90% { transform: translate3d(0, -5px, 0); } to { transform: none; } }
+@keyframes kbroo-bounceInDown { from, 60%, 75%, 90%, to { animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1); } 0% { opacity: 0; transform: translate3d(0, -3000px, 0); } 60% { opacity: 1; transform: translate3d(0, 25px, 0); } 75% { transform: translate3d(0, -10px, 0); } 90% { transform: translate3d(0, 5px, 0); } to { transform: none; } }
+@keyframes kbroo-bounceInLeft { from, 60%, 75%, 90%, to { animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1); } 0% { opacity: 0; transform: translate3d(-3000px, 0, 0); } 60% { opacity: 1; transform: translate3d(25px, 0, 0); } 75% { transform: translate3d(-10px, 0, 0); } 90% { transform: translate3d(5px, 0, 0); } to { transform: none; } }
+@keyframes kbroo-bounceInRight { from, 60%, 75%, 90%, to { animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1); } from { opacity: 0; transform: translate3d(3000px, 0, 0); } 60% { opacity: 1; transform: translate3d(-25px, 0, 0); } 75% { transform: translate3d(10px, 0, 0); } 90% { transform: translate3d(-5px, 0, 0); } to { transform: none; } }
+@keyframes kbroo-rotateIn { from { opacity: 0; transform-origin: center; transform: rotate3d(0, 0, 1, -200deg); } to { opacity: 1; transform-origin: center; transform: none; } }
+@keyframes kbroo-rotateInDownLeft { from { opacity: 0; transform-origin: left bottom; transform: rotate3d(0, 0, 1, -45deg); } to { opacity: 1; transform-origin: left bottom; transform: none; } }
+@keyframes kbroo-rotateInDownRight { from { opacity: 0; transform-origin: right bottom; transform: rotate3d(0, 0, 1, 45deg); } to { opacity: 1; transform-origin: right bottom; transform: none; } }
+@keyframes kbroo-rotateInUpLeft { from { opacity: 0; transform-origin: left bottom; transform: rotate3d(0, 0, 1, 45deg); } to { opacity: 1; transform-origin: left bottom; transform: none; } }
+@keyframes kbroo-rotateInUpRight { from { opacity: 0; transform-origin: right bottom; transform: rotate3d(0, 0, 1, -90deg); } to { opacity: 1; transform-origin: right bottom; transform: none; } }
+@keyframes kbroo-lightSpeedIn { from { opacity: 0; transform: translate3d(100%, 0, 0) skewX(-30deg); animation-timing-function: ease-out; } 60% { opacity: 1; transform: skewX(20deg); } 80% { transform: skewX(-5deg); } to { transform: none; } }
+@keyframes kbroo-rollIn { from { opacity: 0; transform: translate3d(-100%, 0, 0) rotate3d(0, 0, 1, -120deg); } to { opacity: 1; transform: none; } }
+@keyframes kbroo-bounce { from, 20%, 53%, 80%, to { animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1); transform: translate3d(0, 0, 0); } 40%, 43% { animation-timing-function: cubic-bezier(0.755, 0.05, 0.855, 0.06); transform: translate3d(0, -30px, 0); } 70% { animation-timing-function: cubic-bezier(0.755, 0.05, 0.855, 0.06); transform: translate3d(0, -15px, 0); } 90% { transform: translate3d(0, -4px, 0); } }
+@keyframes kbroo-flash { from, 50%, to { opacity: 1; } 25%, 75% { opacity: 0; } }
+@keyframes kbroo-pulse { from { transform: scale3d(1, 1, 1); } 50% { transform: scale3d(1.05, 1.05, 1.05); } to { transform: scale3d(1, 1, 1); } }
+@keyframes kbroo-rubberBand { from { transform: scale3d(1, 1, 1); } 30% { transform: scale3d(1.25, 0.75, 1); } 40% { transform: scale3d(0.75, 1.25, 1); } 50% { transform: scale3d(1.15, 0.85, 1); } 65% { transform: scale3d(0.95, 1.05, 1); } 75% { transform: scale3d(1.05, 0.95, 1); } to { transform: scale3d(1, 1, 1); } }
+@keyframes kbroo-shake { from, to { transform: translate3d(0, 0, 0); } 10%, 30%, 50%, 70%, 90% { transform: translate3d(-10px, 0, 0); } 20%, 40%, 60%, 80% { transform: translate3d(10px, 0, 0); } }
+@keyframes kbroo-headShake { 0% { transform: translateX(0); } 6.5% { transform: translateX(-6px) rotateY(-9deg); } 18.5% { transform: translateX(5px) rotateY(7deg); } 31.5% { transform: translateX(-3px) rotateY(-5deg); } 43.5% { transform: translateX(2px) rotateY(3deg); } 50% { transform: translateX(0); } }
+@keyframes kbroo-swing { 20% { transform: rotate3d(0, 0, 1, 15deg); } 40% { transform: rotate3d(0, 0, 1, -10deg); } 60% { transform: rotate3d(0, 0, 1, 5deg); } 80% { transform: rotate3d(0, 0, 1, -5deg); } to { transform: rotate3d(0, 0, 1, 0deg); } }
+@keyframes kbroo-tada { from { transform: scale3d(1, 1, 1); } 10%, 20% { transform: scale3d(0.9, 0.9, 0.9) rotate3d(0, 0, 1, -3deg); } 30%, 50%, 70%, 90% { transform: scale3d(1.1, 1.1, 1.1) rotate3d(0, 0, 1, 3deg); } 40%, 60%, 80% { transform: scale3d(1.1, 1.1, 1.1) rotate3d(0, 0, 1, -3deg); } to { transform: scale3d(1, 1, 1); } }
+@keyframes kbroo-wobble { from { transform: none; } 15% { transform: translate3d(-25%, 0, 0) rotate3d(0, 0, 1, -5deg); } 30% { transform: translate3d(20%, 0, 0) rotate3d(0, 0, 1, 3deg); } 45% { transform: translate3d(-15%, 0, 0) rotate3d(0, 0, 1, -3deg); } 60% { transform: translate3d(10%, 0, 0) rotate3d(0, 0, 1, 2deg); } 75% { transform: translate3d(-5%, 0, 0) rotate3d(0, 0, 1, -1deg); } to { transform: none; } }
+@keyframes kbroo-jello { from, 11.1%, to { transform: none; } 22.2% { transform: skewX(-12.5deg) skewY(-12.5deg); } 33.3% { transform: skewX(6.25deg) skewY(6.25deg); } 44.4% { transform: skewX(-3.125deg) skewY(-3.125deg); } 55.5% { transform: skewX(1.5625deg) skewY(1.5625deg); } 66.6% { transform: skewX(-0.78125deg) skewY(-0.78125deg); } 77.7% { transform: skewX(0.390625deg) skewY(0.390625deg); } 88.8% { transform: skewX(-0.1953125deg) skewY(-0.1953125deg); } }
 
 /* Image */
 .kbroo-image {
@@ -524,6 +607,22 @@
 .kbroo-button:hover,
 .kbroo-button:focus-visible {
 	color: #fff;
+}
+
+/* A button's icon sits beside its text (Button::content()). */
+.kbroo-button__content {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+}
+
+.kbroo-button__icon {
+	display: inline-flex;
+}
+
+.kbroo-button__icon .kbroo-icon {
+	vertical-align: 0;
 }
 
 .kbroo-button--xs { padding: 10px 20px; font-size: 13px; }
@@ -2375,4 +2474,181 @@ body.kbroo-template-canvas {
 .kbroo-load-more.is-loading .kbroo-load-more__button {
 	opacity: 0.6;
 	pointer-events: none;
+}
+
+/* Price table (PriceTable): Elementor's look by default. */
+.kbroo-widget--price-table {
+	overflow: hidden;
+}
+
+.kbroo-price-table {
+	position: relative;
+	overflow: hidden;
+	background-color: #f9fafa;
+	text-align: center;
+}
+
+.kbroo-price-table__header {
+	padding: 20px 0;
+	background-color: var(--kbroo-global-color-secondary, #555);
+}
+
+.kbroo-price-table__heading {
+	margin: 0;
+	padding: 0;
+	color: #fff;
+	font-size: 24px;
+	font-weight: 600;
+	line-height: 1.2;
+}
+
+.kbroo-price-table__subheading {
+	color: #fff;
+	font-size: 13px;
+	font-weight: 400;
+}
+
+.kbroo-price-table__price {
+	display: flex;
+	flex-flow: row wrap;
+	justify-content: center;
+	align-items: center;
+	padding: 40px 0;
+	color: #555;
+	font-size: 65px;
+	font-weight: 800;
+	line-height: 1;
+}
+
+.kbroo-price-table__currency,
+.kbroo-price-table__integer-part,
+.kbroo-price-table__fractional-part {
+	line-height: 1;
+}
+
+.kbroo-price-table__currency {
+	align-self: flex-start;
+	font-size: 0.5em;
+}
+
+.kbroo-price-table__fractional-part {
+	font-size: 0.3em;
+}
+
+.kbroo-price-table__original-price {
+	align-self: flex-end;
+	margin-right: 0.15em;
+	font-size: 0.5em;
+	font-weight: 400;
+	line-height: 1;
+	text-decoration: line-through;
+}
+
+.kbroo-price-table__after-price {
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-start;
+	align-self: stretch;
+	align-items: flex-start;
+	text-align: start;
+}
+
+.kbroo-price-table__period {
+	font-size: 13px;
+	font-weight: 400;
+	line-height: 1.4;
+}
+
+.kbroo-price-table__price > .kbroo-price-table__period {
+	width: 100%;
+	margin-top: 5px;
+}
+
+.kbroo-price-table__features-list {
+	margin: 0;
+	padding: 25px 0;
+	color: #54595f;
+	list-style: none;
+}
+
+.kbroo-price-table__features-list li {
+	margin: 0;
+	padding: 0;
+	font-size: 14px;
+	line-height: 1.2;
+}
+
+.kbroo-price-table__features-list li::before {
+	content: none;
+	display: block;
+	margin: 15px 12.5%;
+	border-top: 2px solid rgba(122, 122, 122, 0.3);
+}
+
+.kbroo-price-table__features-list--divider li:not(:first-child)::before {
+	content: "";
+}
+
+.kbroo-price-table__feature-inner {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	gap: 10px;
+	margin-left: 15px;
+	margin-right: 15px;
+}
+
+.kbroo-price-table__feature-icon {
+	display: inline-flex;
+}
+
+.kbroo-price-table__feature-icon .kbroo-icon {
+	vertical-align: 0;
+}
+
+.kbroo-price-table__footer {
+	padding: 30px 0;
+}
+
+.kbroo-price-table__button {
+	display: inline-block;
+}
+
+.kbroo-price-table__additional_info {
+	margin: 15px 0 0;
+	font-size: 13px;
+	line-height: 1.4;
+}
+
+.kbroo-price-table__ribbon {
+	position: absolute;
+	top: 0;
+	right: 0;
+	width: 150px;
+	height: 150px;
+	overflow: hidden;
+	transform: rotate(90deg);
+	pointer-events: none;
+}
+
+.kbroo-price-table__ribbon--left {
+	left: 0;
+	right: auto;
+	transform: none;
+}
+
+.kbroo-price-table__ribbon-inner {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 200%;
+	margin-top: 35px;
+	transform: translateY(-50%) translateX(-50%) translateX(35px) rotate(-45deg);
+	background-color: var(--kbroo-global-color-accent, #2563eb);
+	color: #fff;
+	font-size: 13px;
+	font-weight: 800;
+	line-height: 2;
+	text-align: center;
+	text-transform: uppercase;
 }

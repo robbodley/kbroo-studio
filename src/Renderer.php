@@ -158,6 +158,12 @@ final class Renderer {
 			Frontend::enqueue_script();
 		}
 
+		$scroll = ControlGroups::scroll_data( $settings );
+		if ( '' !== $scroll ) {
+			$attributes .= " data-kbroo-scroll='" . esc_attr( $scroll ) . "'";
+			Frontend::enqueue_script();
+		}
+
 		$animation = (string) ( $settings[ $prefix . 'animation' ] ?? '' );
 		if ( in_array( $animation, ControlGroups::ENTRANCE_ANIMATIONS, true ) ) {
 			$this->animated = true;
@@ -349,6 +355,11 @@ final class Renderer {
 		$classes = array( 'kbroo-section', 'kbroo-section--' . ( 'full_width' === $settings['layout'] ? 'full' : 'boxed' ) );
 		if ( ! empty( $section['isInner'] ) ) {
 			$classes[] = 'kbroo-section--inner';
+		}
+		foreach ( array( 'tablet', 'mobile' ) as $device ) {
+			if ( 'yes' === ( $settings[ 'reverse_order_' . $device ] ?? '' ) ) {
+				$classes[] = 'kbroo-section--reverse-' . $device;
+			}
 		}
 
 		return sprintf(

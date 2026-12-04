@@ -179,6 +179,7 @@ class Image extends Widget {
 			ControlGroups::hover_animation( '{{WRAPPER}} .kbroo-image', $hover ),
 			ControlGroups::css_filters( '{{WRAPPER}}:hover .kbroo-image img', $hover, 'css_filters_hover' ),
 			ControlGroups::border( $img, array(), 'image_border' ),
+			ControlGroups::box_shadow( $img, array(), 'image_box_shadow' ),
 			array(
 				'caption_align' => ControlGroups::align( '{{WRAPPER}} .kbroo-image__caption', $caption ),
 				'text_color'    => $caption + array(
