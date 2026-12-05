@@ -115,18 +115,21 @@ final class Layout {
 				),
 				'content_position' => $layout + array(
 					'type'                 => 'select',
-					'label'                => __( 'Vertical align', 'kbroo-studio' ),
+					'label'                => __( 'Column position', 'kbroo-studio' ),
+					'description'          => __( 'Where the columns sit when the section is taller than they are. With a minimum height, Default puts them in the middle; Stretch makes every column the full height.', 'kbroo-studio' ),
 					'default'              => '',
 					'options'              => array(
-						''       => __( 'Default', 'kbroo-studio' ),
-						'top'    => __( 'Top', 'kbroo-studio' ),
-						'middle' => __( 'Middle', 'kbroo-studio' ),
-						'bottom' => __( 'Bottom', 'kbroo-studio' ),
+						''        => __( 'Default', 'kbroo-studio' ),
+						'stretch' => __( 'Stretch', 'kbroo-studio' ),
+						'top'     => __( 'Top', 'kbroo-studio' ),
+						'middle'  => __( 'Middle', 'kbroo-studio' ),
+						'bottom'  => __( 'Bottom', 'kbroo-studio' ),
 					),
 					'selectors_dictionary' => array(
-						'top'    => 'flex-start',
-						'middle' => 'center',
-						'bottom' => 'flex-end',
+						'stretch' => 'stretch',
+						'top'     => 'flex-start',
+						'middle'  => 'center',
+						'bottom'  => 'flex-end',
 					),
 					'selectors'            => array( '{{WRAPPER}} > .kbroo-container > .kbroo-row' => 'align-items: {{VALUE}};' ),
 				),
@@ -174,6 +177,21 @@ final class Layout {
 				)
 			)
 		);
+	}
+
+	/**
+	 * Whether a section sets a minimum height on any device. Such a section
+	 * puts its columns in the middle unless Column position says otherwise,
+	 * as Elementor does. The JavaScript twin is hasMinHeight() in editor.js.
+	 */
+	public static function has_min_height( array $settings ): bool {
+		foreach ( Controls::DEVICES as $device ) {
+			$value = $settings[ Controls::device_key( 'min_height', $device ) ] ?? null;
+			if ( is_array( $value ) && is_numeric( $value['size'] ?? '' ) && 0 < (float) $value['size'] ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
