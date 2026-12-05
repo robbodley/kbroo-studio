@@ -3900,6 +3900,14 @@
 		return layers;
 	}
 
+	/** Twin of Layout::has_min_height(). */
+	function hasMinHeight( s ) {
+		return Css.DEVICES.some( function ( device ) {
+			var value = s[ Css.deviceKey( 'min_height', device ) ];
+			return !! value && value.size !== '' && value.size != null && Number( value.size ) > 0;
+		} );
+	}
+
 	function renderSection( section ) {
 		var s = withDefaults( config.sectionControls, section.settings );
 		collectCss( section, config.sectionControls, s );
@@ -3913,6 +3921,9 @@
 		var classes = [ 'kbroo-section', 'kbroo-section--' + ( s.layout === 'full_width' ? 'full' : 'boxed' ) ];
 		if ( section.isInner ) {
 			classes.push( 'kbroo-section--inner' );
+		}
+		if ( hasMinHeight( s ) ) {
+			classes.push( 'kbroo-section--min-height' );
 		}
 		[ 'tablet', 'mobile' ].forEach( function ( device ) {
 			if ( s[ 'reverse_order_' + device ] === 'yes' ) {

@@ -196,10 +196,11 @@ final class Converter {
 			return null;
 		}
 
-		$settings = $this->dynamic_tags( $this->featured_backgrounds( $settings ) );
-		$settings = $this->common( $settings );
+		$widgets_align = 'section' === $type ? (string) ( $settings['content_position'] ?? '' ) : '';
+		$settings      = $this->dynamic_tags( $this->featured_backgrounds( $settings ) );
+		$settings      = $this->common( $settings );
 		if ( 'section' === $type ) {
-			$settings = $this->section( $settings );
+			$settings = $this->section( $settings, ! empty( $element['isInner'] ) );
 		} elseif ( 'column' === $type ) {
 			$settings = $this->column( $settings );
 			if ( 'slideshow' === ( $settings['background_background'] ?? '' ) ) {
@@ -224,7 +225,29 @@ final class Converter {
 			'settings' => $settings,
 			'elements' => array_values( array_filter( array_map( array( $this, 'element' ), (array) ( $element['elements'] ?? array() ) ) ) ),
 		);
-		return $out;
+		return self::hand_down_widgets_align( $out, $widgets_align );
+	}
+
+	/**
+	 * A section's Vertical Align (Elementor's content_position) lines up the
+	 * widgets in its columns, so it becomes each column's own Vertical
+	 * align, unless the column sets one.
+	 */
+	private static function hand_down_widgets_align( array $section, string $align ): array {
+		$map = array(
+			'top'    => 'top',
+			'middle' => 'center',
+			'bottom' => 'bottom',
+		);
+		if ( ! isset( $map[ $align ] ) ) {
+			return $section;
+		}
+		foreach ( $section['elements'] as $i => $column ) {
+			if ( 'column' === ( $column['elType'] ?? '' ) && '' === (string) ( $column['settings']['content_position'] ?? '' ) ) {
+				$section['elements'][ $i ]['settings']['content_position'] = $map[ $align ];
+			}
+		}
+		return $section;
 	}
 
 	/**
@@ -421,26 +444,57 @@ final class Converter {
 		return $near;
 	}
 
-	private function section( array $settings ): array {
+	private function section( array $settings, bool $inner ): array {
 		// Elementor sections have no padding unless set; Kbroo's default is 40px.
 		if ( ! isset( $settings['padding'] ) ) {
 			$settings['padding'] = self::empty_dimensions();
 		}
-		// Height: "full" screen or a minimum height.
-		$height = $settings['height'] ?? '';
+		// Height: "full" screen or a minimum height. Inner sections keep
+		// theirs in height_inner / custom_height_inner. A minimum height left
+		// at Elementor's default (400px) is not stored.
+		$height = (string) ( $settings[ $inner ? 'height_inner' : 'height' ] ?? '' );
+		$custom = $inner ? 'custom_height_inner' : 'custom_height';
 		if ( 'full' === $height ) {
 			$settings['min_height'] = array(
 				'unit' => 'vh',
 				'size' => 100,
 			);
 		} elseif ( 'min-height' === $height ) {
+			$settings['min_height'] = array(
+				'unit' => 'px',
+				'size' => 400,
+			);
 			foreach ( array( '', '_tablet', '_mobile' ) as $suffix ) {
-				if ( isset( $settings[ 'custom_height' . $suffix ] ) ) {
-					$settings[ 'min_height' . $suffix ] = $settings[ 'custom_height' . $suffix ];
+				$value = $settings[ $custom . $suffix ] ?? null;
+				if ( is_array( $value ) && is_numeric( $value['size'] ?? '' ) ) {
+					$settings[ 'min_height' . $suffix ] = array(
+						'unit' => (string) ( $value['unit'] ?? 'px' ),
+						'size' => $value['size'],
+					);
 				}
 			}
 		}
-		unset( $settings['height'], $settings['custom_height'], $settings['custom_height_tablet'], $settings['custom_height_mobile'] );
+		foreach ( array( 'height', 'height_inner', 'custom_height', 'custom_height_inner' ) as $key ) {
+			foreach ( array( '', '_tablet', '_mobile' ) as $suffix ) {
+				unset( $settings[ $key . $suffix ] );
+			}
+		}
+		// Elementor's Vertical Align lines up the widgets inside each column;
+		// element() hands it down to the columns. Column Position places the
+		// columns themselves, and only counts with a height set.
+		unset( $settings['content_position'] );
+		if ( in_array( $height, array( 'full', 'min-height' ), true ) && isset( $settings['column_position'] ) ) {
+			$positions = array(
+				'stretch' => 'stretch',
+				'top'     => 'top',
+				'middle'  => 'middle',
+				'bottom'  => 'bottom',
+			);
+			if ( isset( $positions[ $settings['column_position'] ] ) ) {
+				$settings['content_position'] = $positions[ $settings['column_position'] ];
+			}
+		}
+		unset( $settings['column_position'] );
 		// Reverse columns: Elementor saves "reverse-tablet" / "reverse-mobile".
 		foreach ( array( 'tablet', 'mobile' ) as $device ) {
 			if ( ! empty( $settings[ 'reverse_order_' . $device ] ) ) {

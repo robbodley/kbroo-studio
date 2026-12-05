@@ -41,6 +41,13 @@
 	align-items: stretch;
 }
 
+/* A section with a minimum height puts its columns in the middle, as
+   Elementor does. The section's own Column position rule comes later in
+   the page, so it wins. */
+.kbroo-section--min-height > .kbroo-container > .kbroo-row {
+	align-items: center;
+}
+
 /* The gap is padding around each column, as in Elementor. */
 .kbroo-column {
 	position: relative;

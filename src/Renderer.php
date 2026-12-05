@@ -356,6 +356,9 @@ final class Renderer {
 		if ( ! empty( $section['isInner'] ) ) {
 			$classes[] = 'kbroo-section--inner';
 		}
+		if ( Layout::has_min_height( $settings ) ) {
+			$classes[] = 'kbroo-section--min-height';
+		}
 		foreach ( array( 'tablet', 'mobile' ) as $device ) {
 			if ( 'yes' === ( $settings[ 'reverse_order_' . $device ] ?? '' ) ) {
 				$classes[] = 'kbroo-section--reverse-' . $device;
