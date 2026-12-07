@@ -993,7 +993,7 @@
 		ui.topbar.appendChild(
 			el( 'div', { class: 'kb-topbar-end' }, [
 				panelButton( 'globals', 'dashicons-admin-site-alt3', 'Site colours, fonts and CSS' ),
-				state.display ? panelButton( 'display', 'dashicons-visibility', 'Where it shows' ) : null,
+				state.display ? panelButton( 'display', 'dashicons-networking', 'Where it shows' ) : null,
 				state.page ? panelButton( 'page', 'dashicons-admin-generic', ( config.postTypeLabel || 'Page' ) + ' settings' ) : null,
 				panelButton( 'templates', 'dashicons-category', 'Templates' ),
 				panelButton( 'revisions', 'dashicons-backup', 'Revisions' ),
@@ -1015,7 +1015,7 @@
 					},
 					[ icon( 'dashicons-list-view' ) ]
 				),
-				config.isTemplate ? null : el( 'a', {
+				config.isTemplate ? previewTemplateButton() : el( 'a', {
 					class: 'kb-btn kb-btn-secondary',
 					href: published ? state.permalink : config.previewUrl,
 					target: '_blank',
@@ -4502,9 +4502,48 @@
 		} );
 	}
 
+	/**
+	 * Preview for a template: a header, footer, single, archive, search or
+	 * 404 template opens on a page of the site it is for, in place of the
+	 * one there (the server picks the page from its conditions). Other
+	 * templates open alone. Unsaved changes are saved first, since the
+	 * preview draws the saved template.
+	 */
+	function previewTemplateButton() {
+		var inPlace = config.themeTypes.indexOf( config.templateType ) !== -1 && config.templateType !== 'loop-item';
+		return el( 'button', {
+			type: 'button',
+			class: 'kb-btn kb-btn-secondary',
+			text: 'Preview',
+			title: inPlace ? 'Save and see this template on a page of your site it is for' : 'Save and see this template',
+			disabled: state.saving,
+			'data-action': 'preview-template',
+			onclick: function () {
+				if ( ! state.dirty && ! state.globalsDirty ) {
+					window.open( config.previewUrl, '_blank', 'noopener' );
+					return;
+				}
+				// Open the tab now, while the click allows it, and load the
+				// preview once the save is done.
+				var win = window.open( '', '_blank' );
+				save().then( function ( saved ) {
+					if ( ! win ) {
+						return;
+					}
+					if ( ! saved ) {
+						win.close(); // The toast says why.
+						return;
+					}
+					win.opener = null;
+					win.location.href = config.previewUrl;
+				} );
+			},
+		} );
+	}
+
 	function save( status ) {
 		if ( state.saving ) {
-			return;
+			return Promise.resolve( false );
 		}
 		state.saving = true;
 		renderTopbar();
@@ -4533,7 +4572,7 @@
 			body.status = status;
 		}
 
-		( state.globalsDirty && config.canEditGlobals ? saveGlobals() : Promise.resolve() )
+		return ( state.globalsDirty && config.canEditGlobals ? saveGlobals() : Promise.resolve() )
 			.then( function () {
 				return window.fetch( config.restUrl, {
 					method: 'POST',
@@ -4573,13 +4612,16 @@
 					renderPanel();
 				}
 				toast( status === 'publish' && ! config.isTemplate ? 'Published' : 'Saved' );
+				return true;
 			} )
 			.catch( function ( error ) {
 				toast( error.message || 'Saving failed.', true );
+				return false;
 			} )
-			.then( function () {
+			.then( function ( saved ) {
 				state.saving = false;
 				renderTopbar();
+				return saved;
 			} );
 	}
 

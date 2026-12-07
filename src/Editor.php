@@ -125,7 +125,7 @@ final class Editor {
 			'postTypeLabel'  => $type ? $type->labels->singular_name : '',
 			'canPublish'     => $type ? current_user_can( $type->cap->publish_posts ) : false,
 			'permalink'      => get_permalink( $post ),
-			'previewUrl'     => get_preview_post_link( $post ),
+			'previewUrl'     => $is_template ? TemplatePreview::url( $post ) : get_preview_post_link( $post ),
 			'wpEditUrl'      => $is_template ? ( ThemeBuilderAdmin::is_theme_type( Templates::type_of( $post ) ) ? ThemeBuilderAdmin::url( Templates::type_of( $post ) ) : TemplatesAdmin::url() ) : get_edit_post_link( $post, 'raw' ),
 			'restUrl'        => esc_url_raw( rest_url( Rest::NAMESPACE . '/documents/' . $post->ID ) ),
 			'nonce'          => wp_create_nonce( 'wp_rest' ),
