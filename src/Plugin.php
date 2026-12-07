@@ -54,8 +54,11 @@ final class Plugin {
 		( new ThemeBuilderAdmin() )->hooks();
 		( new Revisions() )->hooks();
 		( new PageSettings() )->hooks();
+		( new AdminUi() )->hooks(); // Also hides the admin bar in page previews.
 		if ( is_admin() ) {
 			( new Admin() )->hooks();
+			( new TemplatesAdmin() )->hooks();
+			( new FormsAdmin() )->hooks();
 		}
 		( new Forms( $this->widgets ) )->hooks();
 		( new Templates( $this->widgets, $this->renderer ) )->hooks();

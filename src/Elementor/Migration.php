@@ -21,6 +21,7 @@
 namespace KbrooStudio\Elementor;
 
 use KbrooStudio\Admin;
+use KbrooStudio\AdminUi;
 use KbrooStudio\Document;
 use KbrooStudio\PageSettings;
 use KbrooStudio\Renderer;
@@ -65,9 +66,48 @@ final class Migration {
 	 * State
 	 * ------------------------------------------------------------------ */
 
+	/**
+	 * Whether the Elementor plugin is switched on. While it is off, the
+	 * Move from Elementor page and the Convert and Switch back links are
+	 * hidden: there is nothing to move over from, and switching a page back
+	 * would leave it with no builder to show it. Converted pages keep
+	 * working, and the links come back when Elementor is switched on again.
+	 */
+	public static function elementor_active(): bool {
+		$active = defined( 'ELEMENTOR_VERSION' ) || did_action( 'elementor/loaded' ) || class_exists( '\\Elementor\\Plugin', false );
+		/**
+		 * Filters whether Kbroo Studio shows its Move from Elementor tools.
+		 *
+		 * @param bool $active Whether the Elementor plugin is active.
+		 */
+		return (bool) apply_filters( 'kbroo_studio_elementor_tools', $active );
+	}
+
 	public static function is_elementor( $post ): bool {
 		$post = get_post( $post );
 		return $post && 'builder' === get_post_meta( $post->ID, '_elementor_edit_mode', true ) && null !== Converter::post_data( $post->ID );
+	}
+
+	/** Elementor pages and posts not switched to Kbroo Studio yet. */
+	public static function pages_to_convert(): int {
+		$ids = get_posts(
+			array(
+				'post_type'      => Document::post_types(),
+				'post_status'    => array( 'publish', 'draft', 'pending', 'private', 'future' ),
+				'posts_per_page' => 500,
+				'fields'         => 'ids',
+				'meta_key'       => '_elementor_edit_mode', // phpcs:ignore WordPress.DB.SlowDBQuery
+				'meta_value'     => 'builder', // phpcs:ignore WordPress.DB.SlowDBQuery
+			)
+		);
+		return count(
+			array_filter(
+				$ids,
+				function ( $id ) {
+					return ! Document::is_built_with_kbroo( $id ) && self::is_elementor( $id );
+				}
+			)
+		);
 	}
 
 	public static function report( int $post_id ): ?array {
@@ -377,7 +417,8 @@ final class Migration {
 		$post_id = absint( $_REQUEST['post'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification
 		check_admin_referer( self::ACTION . '_' . $do . '_' . $post_id );
 
-		$back   = 'list' === ( $_REQUEST['back'] ?? '' ) ? wp_get_referer() : admin_url( 'admin.php?page=' . self::PAGE ); // phpcs:ignore WordPress.Security.NonceVerification
+		$steps  = array( 'kit' => 'kit', 'library' => 'library', 'library-all' => 'library', 'template' => 'files' );
+		$back   = 'list' === ( $_REQUEST['back'] ?? '' ) ? wp_get_referer() : self::page_url( $steps[ $do ] ?? 'pages' ); // phpcs:ignore WordPress.Security.NonceVerification
 		$notice = '';
 
 		if ( 'kit' === $do ) {
@@ -451,7 +492,7 @@ final class Migration {
 	 * @param WP_Post $post    Post.
 	 */
 	public function row_actions( $actions, $post ): array {
-		if ( ! Document::supports( $post ) || ! self::is_elementor( $post ) || ! current_user_can( 'edit_post', $post->ID ) ) {
+		if ( ! self::elementor_active() || ! Document::supports( $post ) || ! self::is_elementor( $post ) || ! current_user_can( 'edit_post', $post->ID ) ) {
 			return $actions;
 		}
 		if ( Document::is_built_with_kbroo( $post ) ) {
@@ -464,6 +505,9 @@ final class Migration {
 	}
 
 	public function bulk_actions( $actions ): array {
+		if ( ! self::elementor_active() ) {
+			return $actions;
+		}
 		$actions['kbroo_convert'] = __( 'Convert to Kbroo Studio', 'kbroo-studio' );
 		return $actions;
 	}
@@ -567,6 +611,9 @@ final class Migration {
 	 * ------------------------------------------------------------------ */
 
 	public function menu(): void {
+		if ( ! self::elementor_active() ) {
+			return;
+		}
 		add_submenu_page(
 			Admin::MENU,
 			__( 'Move from Elementor', 'kbroo-studio' ),
@@ -594,6 +641,11 @@ final class Migration {
 		);
 	}
 
+	/** The Move from Elementor page, at one of its steps. */
+	public static function page_url( string $step = '' ): string {
+		return admin_url( 'admin.php?page=' . self::PAGE . ( '' !== $step ? '&step=' . $step : '' ) );
+	}
+
 	public function render_page(): void {
 		$posts    = array_filter( $this->elementor_posts(), array( self::class, 'is_elementor' ) );
 		$library  = $this->library_posts();
@@ -612,20 +664,42 @@ final class Migration {
 				return $report && isset( $report['template'] ) && ! get_post_meta( $post->ID, Templates::META_SOURCE, true );
 			}
 		);
+		$step  = sanitize_key( wp_unslash( $_GET['step'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification -- A tab.
+		$steps = array(
+			'kit'     => array( __( '1. Colours and fonts', 'kbroo-studio' ), 'dashicons-art', 0 ),
+			'pages'   => array( __( '2. Pages', 'kbroo-studio' ), 'dashicons-admin-page', count( $posts ) ),
+			'library' => array( __( '3. Saved templates', 'kbroo-studio' ), 'dashicons-category', count( $library ) ),
+			'files'   => array( __( '4. Template files', 'kbroo-studio' ), 'dashicons-upload', count( $imported ) ),
+		);
+		$step  = isset( $steps[ $step ] ) ? $step : 'pages';
+		$nav   = array( array( 'heading' => __( 'Steps', 'kbroo-studio' ) ) );
+		foreach ( $steps as $key => $item ) {
+			$nav[] = array(
+				'label'   => $item[0],
+				'url'     => self::page_url( $key ),
+				'icon'    => $item[1],
+				'count'   => $item[2],
+				'current' => $key === $step,
+			);
+		}
+		AdminUi::open(
+			__( 'Move from Elementor', 'kbroo-studio' ),
+			__( 'Convert Elementor pages to Kbroo Studio one at a time and check each one. Elementor\'s own data is never changed or deleted, so you can switch any page back at any time.', 'kbroo-studio' ),
+			array(),
+			'migration'
+		);
+		AdminUi::nav( $nav, __( 'Steps', 'kbroo-studio' ) );
+		AdminUi::title( $steps[ $step ][0] );
+		echo '<div class="kbroo-ui__panel kbroo-migration"><div class="kbroo-ui__panel-body">';
 		?>
-		<div class="wrap kbroo-migration">
-			<h1><?php esc_html_e( 'Move from Elementor', 'kbroo-studio' ); ?></h1>
-			<p><?php esc_html_e( 'Convert Elementor pages to Kbroo Studio one at a time and check each one. Elementor\'s own data is never changed or deleted, so you can switch any page back at any time.', 'kbroo-studio' ); ?></p>
-
-			<h2><?php esc_html_e( '1. Colours and fonts', 'kbroo-studio' ); ?></h2>
+		<?php if ( 'kit' === $step ) : ?>
 			<?php if ( Kit::exists() ) : ?>
 				<p><?php esc_html_e( 'Import the global colours and fonts from Elementor\'s Site Settings first, so converted pages keep their colours and fonts. Items with the same name are replaced.', 'kbroo-studio' ); ?></p>
 				<p><a class="button button-primary" href="<?php echo esc_url( self::action_url( 'kit' ) ); ?>"><?php esc_html_e( 'Import colours and fonts', 'kbroo-studio' ); ?></a></p>
 			<?php else : ?>
 				<p><?php esc_html_e( 'No Elementor Site Settings were found on this site.', 'kbroo-studio' ); ?></p>
 			<?php endif; ?>
-
-			<h2><?php esc_html_e( '2. Pages', 'kbroo-studio' ); ?></h2>
+		<?php elseif ( 'pages' === $step ) : ?>
 			<?php if ( ! $posts ) : ?>
 				<p><?php esc_html_e( 'No pages built with Elementor were found.', 'kbroo-studio' ); ?></p>
 			<?php else : ?>
@@ -645,8 +719,7 @@ final class Migration {
 					</tbody>
 				</table>
 			<?php endif; ?>
-
-			<h2><?php esc_html_e( '3. Saved templates', 'kbroo-studio' ); ?></h2>
+		<?php elseif ( 'library' === $step ) : ?>
 			<?php if ( ! $library ) : ?>
 				<p><?php esc_html_e( 'No Elementor saved templates (pages, sections, containers, or theme builder headers, footers, single, archive, search results and 404 templates) were found on this site.', 'kbroo-studio' ); ?></p>
 			<?php else : ?>
@@ -686,8 +759,7 @@ final class Migration {
 					</tbody>
 				</table>
 			<?php endif; ?>
-
-			<h2><?php esc_html_e( '4. Template files', 'kbroo-studio' ); ?></h2>
+		<?php else : ?>
 			<p><?php esc_html_e( 'Import a template exported from Elementor on another site (Templates > Saved Templates > Export). It is added to Kbroo Studio > Templates.', 'kbroo-studio' ); ?></p>
 			<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION ); ?>" />
@@ -717,7 +789,11 @@ final class Migration {
 					</tbody>
 				</table>
 			<?php endif; ?>
-		</div>
+		<?php endif; ?>
+		<?php
+		echo '</div></div>';
+		AdminUi::close();
+		?>
 		<style>
 			.kbroo-migration td { vertical-align: top; }
 			.kbroo-migration .kbroo-badge { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #f0f0f1; font-size: 12px; }

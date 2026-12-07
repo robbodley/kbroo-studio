@@ -111,7 +111,9 @@ final class Templates {
 			return;
 		}
 		$links = sprintf(
-			' <a href="%s" class="page-title-action">%s</a>',
+			' <a href="%s" class="page-title-action">%s</a> <a href="%s" class="page-title-action">%s</a>',
+			esc_url( TemplatesAdmin::url() ),
+			esc_html__( 'Card view', 'kbroo-studio' ),
 			esc_url( ThemeBuilderAdmin::url() ),
 			esc_html__( 'Theme builder (headers, footers, site parts)', 'kbroo-studio' )
 		);
