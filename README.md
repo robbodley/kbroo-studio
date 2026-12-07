@@ -137,6 +137,7 @@ In the editor:
   - **Hide title** leaves out the theme's title above your layout. Kbroo Hello hides it on builder pages unless you turn this off; other themes show it unless you turn it on (it is then hidden with CSS on `h1.entry-title`, changeable with the `kbroo_studio_hide_title_selector` filter).
   - **Page layout**: *Default* (the theme's own template), *Full width* (the site header and footer, Kbroo Studio's or the theme's, and the content edge to edge with no theme title) or *Canvas* (a blank page: no header, footer or title). Both work with any theme, classic or block.
   - When comments are allowed, they show under the content at a readable width (with Kbroo Hello, and in the Full width and Canvas layouts).
+- **Site header and footer in the editor**: pages and posts show the site's header and footer around what you build, as they will look on the page: the Theme builder header or footer that applies to this page, or else the theme's own, at the width of the device you preview. They are not editable in the page; hover one to see which it is and open it in the Theme builder (or build one there). Switch the page layout to *Canvas* and they disappear straight away, and come back when you switch away from it.
 - **Navigator** (list icon in the top bar): the page as a tree. Click to select, drag to reorder (widgets between columns, columns between sections), double-click to rename.
 - **Revisions** (clock icon): every save is a WordPress revision with the layout attached. Click one to preview it read-only, then restore it (undoable) and save.
 - **Site colours, fonts and CSS** (globe icon): site-wide colours and font presets, and CSS added to every page built with Kbroo Studio (Elementor's site-wide custom CSS is imported here). Link any colour setting to a global with its globe button, and any typography section to a global font. Changing a global restyles every page that links to it. Editing them needs the `edit_theme_options` capability. Google Fonts are loaded only for fonts a page uses.
@@ -149,6 +150,7 @@ In the editor:
 | Bootstrap, autoloader | `kbroo-studio.php`, `src/Plugin.php` |
 | Editor route `post.php?post=ID&action=kbroo_edit` and launchers | `src/Editor.php`, `templates/editor.php`, `assets/js/launcher.js` |
 | Editor app (canvas, drag and drop, settings panel, saving) | `assets/js/editor.js`, `assets/css/editor.css` |
+| Site header and footer around the page in the editor | `src/EditorFrame.php`, `templates/editor-frame.php` |
 | Layout schema, control schema and sanitizing | `src/Layout.php`, `src/Controls.php`, `src/ControlGroups.php` |
 | CSS generated from settings (PHP and JS twins) | `src/Css.php`, `assets/js/css.js` |
 | Save endpoint `POST /wp-json/kbroo/v1/documents/<id>` | `src/Rest.php` |

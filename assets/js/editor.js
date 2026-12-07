@@ -851,6 +851,7 @@
 		} );
 		// A loop item is designed at about the width of one grid cell.
 		ui.canvasWrap = el( 'main', { class: 'kb-canvas-wrap' + ( config.templateType === 'loop-item' ? ' is-loop-item' : '' ) }, [ ui.canvas ] );
+		mountSiteFrames();
 		ui.toast = el( 'div', { class: 'kb-toast', role: 'status', 'aria-live': 'polite' } );
 
 		document.head.appendChild( ui.styles );
@@ -2920,6 +2921,7 @@
 	function pageChanged( redraw ) {
 		state.dirty = true;
 		renderTopbar();
+		updateSiteFrames();
 		if ( redraw ) {
 			renderPanel();
 		}
@@ -3721,6 +3723,100 @@
 		} );
 	}
 
+	/* ------------------------------------------------------------------ *
+	 * Site header and footer
+	 *
+	 * Pages show the site's header and footer around the canvas, as they
+	 * will look live: the theme's, or the Theme builder template that
+	 * applies to this page. They come from the page's own URL in frames
+	 * (see EditorFrame.php), which report their height and template. They
+	 * are not editable here; their label links to the Theme builder. A
+	 * Canvas page has neither.
+	 * ------------------------------------------------------------------ */
+
+	var siteFrames = {};
+
+	function mountSiteFrames() {
+		if ( ! config.siteFrame || ! state.page ) {
+			return;
+		}
+		[ 'header', 'footer' ].forEach( function ( area ) {
+			var label = el( 'div', { class: 'kb-site-area__label' } );
+			var wrap = el( 'div', { class: 'kb-site-area kb-site-area--' + area + ' is-loading', 'data-area': area }, [ label ] );
+			siteFrames[ area ] = { wrap: wrap, label: label, frame: null, template: null };
+			setSiteAreaLabel( area );
+			if ( area === 'header' ) {
+				ui.canvasWrap.insertBefore( wrap, ui.canvas );
+			} else {
+				ui.canvasWrap.appendChild( wrap );
+			}
+		} );
+		window.addEventListener( 'message', function ( e ) {
+			var data = e.data && e.data.kbrooEditorFrame;
+			if ( ! data || e.origin !== config.siteFrame.origin || data.post !== config.postId || ! siteFrames[ data.area ] ) {
+				return;
+			}
+			var area = siteFrames[ data.area ];
+			if ( ! area.frame || e.source !== area.frame.contentWindow ) {
+				return;
+			}
+			area.frame.style.height = Math.max( 0, Math.min( data.height || 0, 2000 ) ) + 'px';
+			area.wrap.classList.remove( 'is-loading' );
+			area.wrap.classList.toggle( 'is-empty', ! data.height );
+			area.template = data.template || null;
+			setSiteAreaLabel( data.area );
+		} );
+		updateSiteFrames();
+	}
+
+	function setSiteAreaLabel( area ) {
+		var item = siteFrames[ area ];
+		var name = area === 'header' ? 'Header' : 'Footer';
+		var link;
+		item.label.innerHTML = '';
+		if ( item.template ) {
+			item.label.appendChild( el( 'span', { text: name + ': ' + item.template.title } ) );
+			link = item.template.editUrl
+				? el( 'a', { href: item.template.editUrl, target: '_blank', rel: 'noopener', text: 'Edit in Theme builder' } )
+				: null;
+		} else {
+			item.label.appendChild( el( 'span', { text: 'Theme ' + name.toLowerCase() } ) );
+			link = el( 'a', { href: config.siteFrame[ area + 'AdminUrl' ], target: '_blank', rel: 'noopener', text: 'Build one in Theme builder' } );
+		}
+		if ( link ) {
+			item.label.appendChild( link );
+		}
+		item.wrap.title = name + ' of your site, shown as it will look. Edit it in the Theme builder, not here.';
+	}
+
+	/** Show or hide the header and footer for the page layout, at the canvas width. */
+	function updateSiteFrames() {
+		if ( ! siteFrames.header ) {
+			return;
+		}
+		var layout = state.page.layout || '';
+		var show = layout !== 'canvas' && ! ( layout === '' && config.siteFrame.themeCanvas );
+		var width = DEVICES[ state.device ].width;
+		ui.canvasWrap.classList.toggle( 'has-site-frames', show );
+		Object.keys( siteFrames ).forEach( function ( area ) {
+			var item = siteFrames[ area ];
+			item.wrap.hidden = ! show;
+			item.wrap.style.maxWidth = width ? width + 'px' : '';
+			// Loaded the first time it shows, so Canvas pages never load it.
+			if ( show && ! item.frame ) {
+				item.frame = el( 'iframe', {
+					class: 'kb-site-area__frame',
+					src: config.siteFrame[ area ],
+					title: 'Site ' + area,
+					tabindex: '-1',
+					'aria-hidden': 'true',
+					scrolling: 'no',
+				} );
+				item.wrap.insertBefore( item.frame, item.label );
+			}
+		} );
+	}
+
 	function renderCanvas() {
 		var scroll = ui.canvasWrap.scrollTop;
 		cssRules = { desktop: [], tablet: [], mobile: [] };
@@ -3728,6 +3824,7 @@
 
 		var width = DEVICES[ state.device ].width;
 		ui.canvas.style.maxWidth = width ? width + 'px' : '';
+		updateSiteFrames();
 		ui.canvasWrap.setAttribute( 'data-device', state.device );
 
 		var layout = state.preview ? state.preview.layout : state.layout;
