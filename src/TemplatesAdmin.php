@@ -89,7 +89,10 @@ final class TemplatesAdmin {
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A list filter.
 		$current = sanitize_key( wp_unslash( $_GET['type'] ?? '' ) );
+		$is_bin  = 'bin' === $current;
 		$current = in_array( $current, self::TYPES, true ) ? $current : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Shows a form.
+		$import  = ! empty( $_GET['import'] );
 		$labels  = array(
 			'section' => __( 'Sections', 'kbroo-studio' ),
 			'page'    => __( 'Pages', 'kbroo-studio' ),
@@ -115,6 +118,10 @@ final class TemplatesAdmin {
 		if ( current_user_can( 'publish_pages' ) ) {
 			$actions[] = array( __( 'New section', 'kbroo-studio' ), self::new_url( 'section' ) );
 			$actions[] = array( __( 'New page template', 'kbroo-studio' ), self::new_url( 'page' ) );
+			$actions[] = array( __( 'Import .json', 'kbroo-studio' ), add_query_arg( 'import', 1, self::url( $current ) ) );
+		}
+		if ( $all ) {
+			$actions[] = array( __( 'Export all', 'kbroo-studio' ), TemplateFiles::url( 'export-all', 0, 'templates' ) );
 		}
 		AdminUi::open(
 			__( 'Templates', 'kbroo-studio' ),
@@ -122,6 +129,7 @@ final class TemplatesAdmin {
 			$actions,
 			'templates'
 		);
+		TemplateFiles::notice( 'templates' );
 
 		$nav = array(
 			array(
@@ -129,7 +137,7 @@ final class TemplatesAdmin {
 				'url'     => self::url(),
 				'icon'    => 'dashicons-filter',
 				'count'   => count( $all ),
-				'current' => '' === $current,
+				'current' => '' === $current && ! $is_bin,
 			),
 			array( 'heading' => __( 'Types', 'kbroo-studio' ) ),
 		);
@@ -144,11 +152,26 @@ final class TemplatesAdmin {
 		}
 		$nav[] = array( 'heading' => __( 'Manage', 'kbroo-studio' ) );
 		$nav[] = array(
+			'label'   => __( 'Bin', 'kbroo-studio' ),
+			'url'     => self::url( 'bin' ),
+			'icon'    => 'dashicons-trash',
+			'count'   => count( TemplateFiles::binned( 'templates' ) ),
+			'current' => $is_bin,
+		);
+		$nav[] = array(
 			'label' => __( 'List view', 'kbroo-studio' ),
 			'url'   => self::list_url(),
 			'icon'  => 'dashicons-list-view',
 		);
 		AdminUi::nav( $nav, __( 'Templates', 'kbroo-studio' ) );
+		if ( $import ) {
+			TemplateFiles::import_form( 'templates', $current );
+		}
+		if ( $is_bin ) {
+			TemplateFiles::render_bin( 'templates' );
+			AdminUi::close();
+			return;
+		}
 		AdminUi::title( '' === $current ? __( 'Your templates', 'kbroo-studio' ) : $labels[ $current ] );
 
 		if ( ! $shown ) {
@@ -179,9 +202,6 @@ final class TemplatesAdmin {
 			$text .= ' · ' . __( 'From Elementor', 'kbroo-studio' );
 		}
 		$foot = '<span class="kbroo-ui__foot-text">' . esc_html( $text ) . '</span>';
-		if ( current_user_can( 'delete_post', $post->ID ) ) {
-			$foot .= '<a class="submitdelete" href="' . esc_url( (string) get_delete_post_link( $post ) ) . '">' . esc_html__( 'Trash', 'kbroo-studio' ) . '</a>';
-		}
 		AdminUi::card(
 			array(
 				'title'         => '' !== $post->post_title ? $post->post_title : __( '(no title)', 'kbroo-studio' ),
@@ -190,6 +210,7 @@ final class TemplatesAdmin {
 				'preview'       => ThemeBuilderAdmin::preview_url( $post ),
 				'foot'          => $foot,
 				'foot_icon'     => 'dashicons-clock',
+				'tools'         => ThemeBuilderAdmin::card_tools( $post, 'templates', $show_type ? '' : $type ),
 				'attrs'         => ' data-kbroo-template="' . (int) $post->ID . '"',
 			)
 		);

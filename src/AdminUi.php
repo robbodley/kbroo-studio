@@ -133,6 +133,8 @@ final class AdminUi {
 	 *  - preview: URL loaded small in the card, preview_class: modifier,
 	 *  - body: HTML instead of a preview,
 	 *  - foot: HTML for the bottom row, foot_icon: a dashicon name,
+	 *  - tools: small icon links after Edit, each [ label, url, icon
+	 *    (a dashicon name), danger (bool) ],
 	 *  - attrs: extra HTML attributes for the card.
 	 *
 	 * @param array $card Card settings.
@@ -155,6 +157,9 @@ final class AdminUi {
 				<?php if ( '' !== $edit_url ) : ?>
 					<a class="kbroo-ui__edit" href="<?php echo esc_url( $edit_url ); ?>"><span class="dashicons dashicons-edit" aria-hidden="true"></span><?php esc_html_e( 'Edit', 'kbroo-studio' ); ?></a>
 				<?php endif; ?>
+				<?php foreach ( $card['tools'] ?? array() as $tool ) : ?>
+					<a class="kbroo-ui__tool<?php echo ! empty( $tool['danger'] ) ? ' is-danger' : ''; ?>" href="<?php echo esc_url( $tool['url'] ); ?>" title="<?php echo esc_attr( $tool['label'] ); ?>"><span class="dashicons <?php echo esc_attr( $tool['icon'] ); ?>" aria-hidden="true"></span><span class="screen-reader-text"><?php echo esc_html( $tool['label'] ); ?></span></a>
+				<?php endforeach; ?>
 			</div>
 			<?php if ( ! empty( $card['preview'] ) ) : ?>
 				<a class="kbroo-ui__preview<?php echo ! empty( $card['preview_class'] ) ? ' ' . esc_attr( $card['preview_class'] ) : ''; ?>" href="<?php echo esc_url( '' !== $edit_url ? $edit_url : $card['preview'] ); ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: name. */ __( 'Edit %s', 'kbroo-studio' ), $title ) ); ?>">

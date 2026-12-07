@@ -58,6 +58,7 @@ final class Plugin {
 		if ( is_admin() ) {
 			( new Admin() )->hooks();
 			( new TemplatesAdmin() )->hooks();
+			( new TemplateFiles( $this->widgets, $this->renderer ) )->hooks();
 			( new FormsAdmin() )->hooks();
 		}
 		( new Forms( $this->widgets ) )->hooks();
