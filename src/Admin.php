@@ -1,9 +1,10 @@
 <?php
 /**
  * The Kbroo Studio menu in the WordPress admin sidebar. Its first page is
- * an overview: pages built with Kbroo Studio, a button for a new page, and
- * links to the site styles, Templates, Move from Elementor and Form
- * messages, which sit under the same menu.
+ * an overview: pages built with Kbroo Studio as cards with a preview, a
+ * button for a new page, the site styles and updates. Every page under the
+ * menu (Theme builder, Templates, Form messages, Move from Elementor) uses
+ * the same layout, see AdminUi.
  *
  * @package KbrooStudio
  */
@@ -29,6 +30,8 @@ final class Admin {
 		// Before admin_menu's default priority, so post types and other
 		// pages can add themselves under this menu.
 		add_action( 'admin_menu', array( $this, 'menu' ), 9 );
+		add_action( 'admin_menu', array( $this, 'order_menu' ), 999 );
+		add_filter( 'submenu_file', array( $this, 'submenu_file' ) );
 		add_action( 'admin_post_' . self::NEW_PAGE, array( $this, 'new_page' ) );
 		add_action( 'admin_post_' . self::CHECK_UPDATES, array( $this, 'check_updates' ) );
 		add_action( 'admin_notices', array( $this, 'old_theme_notice' ) );
@@ -90,7 +93,7 @@ final class Admin {
 			wp_die( esc_html__( 'Sorry, you are not allowed to update plugins or themes.', 'kbroo-studio' ), 403 );
 		}
 		Updater::check_now();
-		wp_safe_redirect( admin_url( 'admin.php?page=' . self::MENU . '&kbroo-checked=1#kbroo-updates' ) );
+		wp_safe_redirect( add_query_arg( 'kbroo-checked', 1, self::url( 'updates' ) ) );
 		exit;
 	}
 
@@ -112,6 +115,53 @@ final class Admin {
 			self::MENU,
 			array( $this, 'render_overview' )
 		);
+	}
+
+	/**
+	 * One order for the menu, whatever order the pages were added in:
+	 * Overview, Theme builder, Templates, Form messages, then Move from
+	 * Elementor (only while Elementor is active). WordPress's own lists of
+	 * templates and form messages are left out of the menu: their pages
+	 * here link to them as "List view".
+	 */
+	public function order_menu(): void {
+		global $submenu;
+		if ( empty( $submenu[ self::MENU ] ) ) {
+			return;
+		}
+		$order = array( self::MENU, ThemeBuilderAdmin::PAGE, TemplatesAdmin::PAGE, FormsAdmin::PAGE, Elementor\Migration::PAGE );
+		$items = array_filter(
+			$submenu[ self::MENU ],
+			function ( $item ) {
+				return ! in_array( $item[2], array( 'edit.php?post_type=' . Templates::POST_TYPE, 'edit.php?post_type=' . Forms::POST_TYPE ), true );
+			}
+		);
+		usort(
+			$items,
+			function ( $a, $b ) use ( $order ) {
+				$x = array_search( $a[2], $order, true );
+				$y = array_search( $b[2], $order, true );
+				return ( false === $x ? 99 : $x ) <=> ( false === $y ? 99 : $y );
+			}
+		);
+		$submenu[ self::MENU ] = $items; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Reordering our own menu.
+	}
+
+	/**
+	 * Keep Templates or Form messages highlighted in the menu on
+	 * WordPress's own screens for them.
+	 *
+	 * @param string|null $file Current submenu item.
+	 */
+	public function submenu_file( $file ) {
+		$screen = get_current_screen();
+		if ( $screen && Templates::POST_TYPE === $screen->post_type ) {
+			return TemplatesAdmin::PAGE;
+		}
+		if ( $screen && Forms::POST_TYPE === $screen->post_type ) {
+			return FormsAdmin::PAGE;
+		}
+		return $file;
 	}
 
 	/**
@@ -154,232 +204,349 @@ final class Admin {
 
 	/**
 	 * Pages and posts built with Kbroo Studio, newest change first.
+	 *
+	 * @param string $view  all, page, post or drafts.
+	 * @param int    $limit How many.
+	 * @param int    $paged Which page of results.
 	 */
-	private function built_posts( int $limit ): WP_Query {
+	private function built_posts( string $view, int $limit, int $paged = 1 ): WP_Query {
+		$types  = Document::post_types();
+		$status = array( 'publish', 'draft', 'pending', 'private', 'future' );
+		if ( in_array( $view, $types, true ) ) {
+			$types = array( $view );
+		} elseif ( 'drafts' === $view ) {
+			$status = array( 'draft', 'pending' );
+		}
 		return new WP_Query(
 			array(
-				'post_type'      => Document::post_types(),
-				'post_status'    => array( 'publish', 'draft', 'pending', 'private', 'future' ),
+				'post_type'      => $types,
+				'post_status'    => $status,
 				'posts_per_page' => $limit,
+				'paged'          => max( 1, $paged ),
 				'orderby'        => 'modified',
 				'order'          => 'DESC',
 				'meta_key'       => Document::META_MODE, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Small admin list.
 				'meta_value'     => 'builder', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-				'no_found_rows'  => false,
+			)
+		);
+	}
+
+	/** How many posts a view of the overview lists. */
+	private function count_built( string $view ): int {
+		return (int) $this->built_posts( $view, 1 )->found_posts;
+	}
+
+	/** Theme templates showing on the site now. */
+	private static function live_site_parts(): int {
+		$live = 0;
+		$ids  = get_posts(
+			array(
+				'post_type'      => Templates::POST_TYPE,
+				'post_status'    => 'publish',
+				'posts_per_page' => 200,
+				'fields'         => 'ids',
+				'meta_key'       => Templates::META_TYPE, // phpcs:ignore WordPress.DB.SlowDBQuery
+				'meta_value'     => ThemeBuilder::TYPES, // phpcs:ignore WordPress.DB.SlowDBQuery
+				'meta_compare'   => 'IN',
+			)
+		);
+		foreach ( $ids as $id ) {
+			$display = ThemeBuilder::get_display( $id );
+			$live   += $display['active'] && $display['include'] ? 1 : 0;
+		}
+		return $live;
+	}
+
+	/** Whether a newer Kbroo Studio or Kbroo Hello is waiting to install. */
+	private static function update_waiting(): bool {
+		$plugin = current_user_can( 'update_plugins' ) ? Updater::pending_plugin_version() : '';
+		$theme  = current_user_can( 'update_themes' ) && '' !== self::hello_version() ? Updater::pending_theme_version() : '';
+		return ( '' !== $plugin && version_compare( $plugin, KBROO_STUDIO_VERSION, '>' ) )
+			|| ( '' !== $theme && version_compare( $theme, self::hello_version(), '>' ) );
+	}
+
+	public static function url( string $view = '' ): string {
+		return admin_url( 'admin.php?page=' . self::MENU . ( '' !== $view ? '&view=' . $view : '' ) );
+	}
+
+	public function render_overview(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A list filter.
+		$view  = sanitize_key( wp_unslash( $_GET['view'] ?? '' ) );
+		$types = Document::post_types();
+		$lists = array_merge( array( 'all', 'drafts' ), $types );
+		$view  = in_array( $view, array_merge( $lists, array( 'styles', 'updates' ) ), true ) ? $view : 'all';
+
+		$new_url = wp_nonce_url( admin_url( 'admin-post.php?action=' . self::NEW_PAGE . '&post_type=page' ), self::NEW_PAGE );
+		$actions = current_user_can( 'edit_pages' ) ? array( array( __( 'New page', 'kbroo-studio' ), $new_url ) ) : array();
+
+		AdminUi::open(
+			__( 'Overview', 'kbroo-studio' ),
+			__( 'Everything built with Kbroo Studio: your pages and posts, the site styles every page shares, and updates.', 'kbroo-studio' ),
+			$actions,
+			'overview'
+		);
+
+		$nav = array(
+			array( 'heading' => __( 'Built with Kbroo Studio', 'kbroo-studio' ) ),
+			array(
+				'label'   => __( 'Everything', 'kbroo-studio' ),
+				'url'     => self::url(),
+				'icon'    => 'dashicons-screenoptions',
+				'count'   => $this->count_built( 'all' ),
+				'current' => 'all' === $view,
+			),
+		);
+		foreach ( $types as $type ) {
+			$object = get_post_type_object( $type );
+			if ( ! $object ) {
+				continue;
+			}
+			$nav[] = array(
+				'label'   => $object->labels->name,
+				'url'     => self::url( $type ),
+				'icon'    => 'page' === $type ? 'dashicons-admin-page' : ( 'post' === $type ? 'dashicons-admin-post' : 'dashicons-media-document' ),
+				'count'   => $this->count_built( $type ),
+				'current' => $type === $view,
+			);
+		}
+		$nav[] = array(
+			'label'   => __( 'Drafts', 'kbroo-studio' ),
+			'url'     => self::url( 'drafts' ),
+			'icon'    => 'dashicons-edit-page',
+			'count'   => $this->count_built( 'drafts' ),
+			'current' => 'drafts' === $view,
+		);
+		$nav[] = array( 'heading' => __( 'Site', 'kbroo-studio' ) );
+		$nav[] = array(
+			'label'   => __( 'Site styles', 'kbroo-studio' ),
+			'url'     => self::url( 'styles' ),
+			'icon'    => 'dashicons-art',
+			'current' => 'styles' === $view,
+		);
+		$nav[] = array(
+			'label'   => __( 'Updates', 'kbroo-studio' ),
+			'url'     => self::url( 'updates' ),
+			'icon'    => 'dashicons-update',
+			'count'   => self::update_waiting() ? 1 : 0,
+			'current' => 'updates' === $view,
+		);
+		AdminUi::nav( $nav, __( 'Overview', 'kbroo-studio' ) );
+
+		if ( 'styles' === $view ) {
+			$this->render_styles();
+		} elseif ( 'updates' === $view ) {
+			$this->render_updates();
+		} else {
+			if ( 'all' === $view ) {
+				$this->render_facts();
+			}
+			$this->render_built( $view, $new_url );
+		}
+		AdminUi::close();
+	}
+
+	/**
+	 * Tiles linking to the other Kbroo Studio pages, with what is there.
+	 */
+	private function render_facts(): void {
+		$library = count( TemplatesAdmin::library() );
+		$facts   = array(
+			array( self::live_site_parts(), __( 'site parts showing', 'kbroo-studio' ), ThemeBuilderAdmin::url() ),
+			array( $library, _n( 'template to insert', 'templates to insert', $library, 'kbroo-studio' ), TemplatesAdmin::url() ),
+		);
+		if ( current_user_can( 'manage_options' ) ) {
+			$forms   = (int) ( wp_count_posts( Forms::POST_TYPE )->private ?? 0 );
+			$facts[] = array( $forms, _n( 'form message', 'form messages', $forms, 'kbroo-studio' ), FormsAdmin::url() );
+		}
+		if ( Elementor\Migration::elementor_active() ) {
+			$left    = Elementor\Migration::pages_to_convert();
+			$facts[] = array( $left, _n( 'Elementor page to move over', 'Elementor pages to move over', $left, 'kbroo-studio' ), Elementor\Migration::page_url( 'pages' ) );
+		}
+		echo '<div class="kbroo-ui__facts">';
+		foreach ( $facts as $fact ) {
+			printf( '<a class="kbroo-ui__fact" href="%s"><strong>%d</strong><span>%s</span></a>', esc_url( $fact[2] ), (int) $fact[0], esc_html( $fact[1] ) );
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * Pages and posts as cards with a small preview, as on the Theme builder.
+	 */
+	private function render_built( string $view, string $new_url ): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Paging.
+		$paged = max( 1, absint( $_GET['paged'] ?? 1 ) );
+		$query = $this->built_posts( $view, 12, $paged );
+		$title = array(
+			'all'    => __( 'Recently changed', 'kbroo-studio' ),
+			'drafts' => __( 'Drafts', 'kbroo-studio' ),
+		);
+		$object = get_post_type_object( $view );
+		AdminUi::title( $title[ $view ] ?? ( $object ? $object->labels->name : '' ) );
+		if ( ! $query->posts ) {
+			AdminUi::empty_state(
+				__( 'Nothing yet. Start a new page, or open any page and choose Edit with Kbroo Studio.', 'kbroo-studio' ),
+				current_user_can( 'edit_pages' ) ? __( 'New page', 'kbroo-studio' ) : '',
+				$new_url
+			);
+			return;
+		}
+		echo '<div class="kbroo-ui__grid">';
+		foreach ( $query->posts as $post ) {
+			$this->post_card( $post, 'all' === $view || 'drafts' === $view );
+		}
+		echo '</div>';
+		if ( $query->max_num_pages > 1 ) {
+			echo '<p class="kbroo-ui__pages">';
+			echo wp_kses_post(
+				paginate_links(
+					array(
+						'base'    => add_query_arg( 'paged', '%#%', self::url( 'all' === $view ? '' : $view ) ),
+						'format'  => '',
+						'current' => $paged,
+						'total'   => $query->max_num_pages,
+					)
+				)
+			);
+			echo '</p>';
+		}
+	}
+
+	private function post_card( \WP_Post $post, bool $show_type ): void {
+		$type   = get_post_type_object( $post->post_type );
+		$status = get_post_status_object( $post->post_status );
+		$can    = current_user_can( 'edit_post', $post->ID );
+		$live   = 'publish' === $post->post_status;
+		$foot   = '<span class="kbroo-ui__foot-text"><strong>' . esc_html( $status ? $status->label : $post->post_status ) . '</strong> · '
+			/* translators: %s: time ago, e.g. "3 mins". */
+			. esc_html( sprintf( __( 'changed %s ago', 'kbroo-studio' ), human_time_diff( get_post_modified_time( 'U', true, $post ), time() ) ) ) . '</span>'
+			. '<a href="' . esc_url( $live ? get_permalink( $post ) : get_preview_post_link( $post ) ) . '">' . esc_html( $live ? __( 'View', 'kbroo-studio' ) : __( 'Preview', 'kbroo-studio' ) ) . '</a>';
+		if ( $can ) {
+			$foot .= ' <a href="' . esc_url( get_edit_post_link( $post ) ) . '">' . esc_html__( 'Settings', 'kbroo-studio' ) . '</a>';
+		}
+		AdminUi::card(
+			array(
+				'title'       => '' !== $post->post_title ? $post->post_title : __( '(no title)', 'kbroo-studio' ),
+				'status'      => $live ? 'live' : 'off',
+				'status_text' => $live ? __( 'Published:', 'kbroo-studio' ) : __( 'Not published:', 'kbroo-studio' ),
+				'badge'       => $show_type && $type ? $type->labels->singular_name : '',
+				'edit_url'    => $can ? Document::editor_url( $post ) : '',
+				'preview'     => AdminUi::page_preview_url( $post ),
+				'foot'        => $foot,
 			)
 		);
 	}
 
 	/**
-	 * The newest switched-on theme template of a type, for the overview.
+	 * Site styles: what they are and where they are edited.
 	 */
-	private function area_templates( string $area ): ?\WP_Post {
-		$posts = get_posts(
+	private function render_styles(): void {
+		$latest = $this->built_posts( 'all', 1 )->posts;
+		$styles = $latest ? add_query_arg( 'kb-panel', 'globals', Document::editor_url( $latest[0] ) ) : '';
+		AdminUi::title( __( 'Site styles', 'kbroo-studio' ) );
+		$globals = Globals::get();
+		ob_start();
+		echo '<p>' . esc_html__( 'Colours and fonts every page can link to, and CSS added to every page built with Kbroo Studio. Change a colour here and every element linked to it changes too.', 'kbroo-studio' ) . '</p>';
+		$colors = (array) ( $globals['colors'] ?? array() );
+		if ( $colors ) {
+			echo '<p class="kbroo-ui__swatches">';
+			foreach ( $colors as $color ) {
+				printf(
+					'<span class="kbroo-ui__swatch" title="%1$s"><span style="background:%2$s"></span>%1$s</span>',
+					esc_attr( $color['title'] ?? '' ),
+					esc_attr( sanitize_hex_color( $color['color'] ?? '' ) ?? '' )
+				);
+			}
+			echo '</p>';
+		}
+		$fonts = (array) ( $globals['typography'] ?? array() );
+		if ( $fonts ) {
+			echo '<p>';
+			foreach ( $fonts as $font ) {
+				echo '<span class="kbroo-ui__badge">' . esc_html( ( $font['title'] ?? '' ) . ( ! empty( $font['typography_font_family'] ) ? ': ' . $font['typography_font_family'] : '' ) ) . '</span> ';
+			}
+			echo '</p>';
+		}
+		$body = ob_get_clean();
+		if ( $styles && current_user_can( Globals::CAPABILITY ) ) {
+			$foot = '<span class="kbroo-ui__foot-text">' . esc_html__( 'Edited in the editor, where you can see them on a page.', 'kbroo-studio' ) . '</span><a class="button button-primary" href="' . esc_url( $styles ) . '">' . esc_html__( 'Edit site styles', 'kbroo-studio' ) . '</a>';
+		} elseif ( ! $styles ) {
+			$foot = '<span class="kbroo-ui__foot-text">' . esc_html__( 'Create a page first: site styles are edited from the editor, where you can see them on a page.', 'kbroo-studio' ) . '</span>';
+		} else {
+			$foot = '<span class="kbroo-ui__foot-text">' . esc_html__( 'Only administrators can change them.', 'kbroo-studio' ) . '</span>';
+		}
+		echo '<div class="kbroo-ui__grid kbroo-ui__grid--wide">';
+		AdminUi::card(
 			array(
-				'post_type'      => Templates::POST_TYPE,
-				'post_status'    => 'publish',
-				'posts_per_page' => 20,
-				'orderby'        => 'modified',
-				'order'          => 'DESC',
-				'meta_key'       => Templates::META_TYPE, // phpcs:ignore WordPress.DB.SlowDBQuery
-				'meta_value'     => $area, // phpcs:ignore WordPress.DB.SlowDBQuery
+				'title' => __( 'Colours, fonts and CSS', 'kbroo-studio' ),
+				'body'  => $body,
+				'foot'  => $foot,
 			)
 		);
-		foreach ( $posts as $post ) {
-			$display = ThemeBuilder::get_display( $post );
-			if ( $display['active'] && $display['include'] ) {
-				return $post;
-			}
-		}
-		return null;
+		echo '</div>';
 	}
 
-	public function render_overview(): void {
-		$query   = $this->built_posts( 20 );
-		$latest  = $query->posts ? $query->posts[0] : null;
-		$new_url = wp_nonce_url( admin_url( 'admin-post.php?action=' . self::NEW_PAGE . '&post_type=page' ), self::NEW_PAGE );
-		$styles  = $latest ? add_query_arg( 'kb-panel', 'globals', Document::editor_url( $latest ) ) : '';
-		$forms   = (int) ( wp_count_posts( Forms::POST_TYPE )->private ?? 0 );
-		$counts  = wp_count_posts( Templates::POST_TYPE );
-		$library = (int) ( $counts->publish ?? 0 ) + (int) ( $counts->draft ?? 0 ) + (int) ( $counts->private ?? 0 );
-		?>
-		<div class="wrap kbroo-admin">
-			<h1 class="wp-heading-inline"><?php esc_html_e( 'Kbroo Studio', 'kbroo-studio' ); ?></h1>
-			<?php if ( current_user_can( 'publish_pages' ) || current_user_can( 'edit_pages' ) ) : ?>
-				<a href="<?php echo esc_url( $new_url ); ?>" class="page-title-action"><?php esc_html_e( 'New page', 'kbroo-studio' ); ?></a>
-			<?php endif; ?>
-			<hr class="wp-header-end" />
+	/**
+	 * Versions of Kbroo Studio and Kbroo Hello, and their updates.
+	 */
+	private function render_updates(): void {
+		$can_plugins = current_user_can( 'update_plugins' );
+		$can_themes  = current_user_can( 'update_themes' ) && '' !== self::hello_version();
+		$release     = $can_plugins ? Updater::latest() : null;
+		$plugin_next = $can_plugins ? Updater::pending_plugin_version() : '';
+		$plugin_next = '' !== $plugin_next && version_compare( $plugin_next, KBROO_STUDIO_VERSION, '>' ) ? $plugin_next : '';
+		$theme_next  = $can_themes ? Updater::pending_theme_version() : '';
+		$theme_next  = '' !== $theme_next && version_compare( $theme_next, self::hello_version(), '>' ) ? $theme_next : '';
 
-			<div class="kbroo-admin__cards">
-				<div class="card">
-					<h2 class="title"><?php esc_html_e( 'Site colours, fonts and CSS', 'kbroo-studio' ); ?></h2>
-					<p><?php esc_html_e( 'Colours and fonts every page can link to, and CSS added to every page built with Kbroo Studio.', 'kbroo-studio' ); ?></p>
-					<?php if ( $styles && current_user_can( Globals::CAPABILITY ) ) : ?>
-						<p><a class="button" href="<?php echo esc_url( $styles ); ?>"><?php esc_html_e( 'Edit site styles', 'kbroo-studio' ); ?></a></p>
-					<?php elseif ( ! $styles ) : ?>
-						<p class="description"><?php esc_html_e( 'Create a page first: site styles are edited from the editor, where you can see them on a page.', 'kbroo-studio' ); ?></p>
-					<?php else : ?>
-						<p class="description"><?php esc_html_e( 'Only administrators can change them.', 'kbroo-studio' ); ?></p>
-					<?php endif; ?>
-				</div>
-				<div class="card">
-					<h2 class="title"><?php esc_html_e( 'Templates', 'kbroo-studio' ); ?></h2>
-					<p>
-						<?php
-						/* translators: %d: number of saved templates. */
-						echo esc_html( sprintf( _n( '%d saved section or page to insert into any page.', '%d saved sections and pages to insert into any page.', $library, 'kbroo-studio' ), $library ) );
-						?>
-					</p>
-					<p>
-						<a class="button" href="<?php echo esc_url( admin_url( 'edit.php?post_type=' . Templates::POST_TYPE ) ); ?>"><?php esc_html_e( 'View templates', 'kbroo-studio' ); ?></a>
-						<?php if ( current_user_can( 'publish_pages' ) ) : ?>
-							<a class="button" href="<?php echo esc_url( admin_url( 'post-new.php?post_type=' . Templates::POST_TYPE ) ); ?>"><?php esc_html_e( 'New template', 'kbroo-studio' ); ?></a>
-						<?php endif; ?>
-					</p>
-				</div>
-				<div class="card">
-					<h2 class="title"><?php esc_html_e( 'Theme builder', 'kbroo-studio' ); ?></h2>
-					<?php foreach ( ThemeBuilder::TYPES as $area ) : ?>
-						<?php $current = $this->area_templates( $area ); ?>
-						<p>
-							<strong><?php echo esc_html( Templates::types()[ $area ] ); ?>:</strong>
-							<?php if ( $current ) : ?>
-								<a href="<?php echo esc_url( Document::editor_url( $current ) ); ?>"><?php echo esc_html( get_the_title( $current ) ); ?></a>
-								<span class="description">(<?php echo esc_html( ThemeBuilder::summary( $current ) ); ?>)</span>
-							<?php else : ?>
-								<?php esc_html_e( 'the theme\'s own', 'kbroo-studio' ); ?>
-							<?php endif; ?>
-						</p>
-					<?php endforeach; ?>
-					<p><a class="button" href="<?php echo esc_url( ThemeBuilderAdmin::url() ); ?>"><?php esc_html_e( 'Open the Theme builder', 'kbroo-studio' ); ?></a></p>
-				</div>
-				<div class="card">
-					<h2 class="title"><?php esc_html_e( 'Move from Elementor', 'kbroo-studio' ); ?></h2>
-					<p><?php esc_html_e( 'Convert Elementor pages and import their colours, fonts and custom CSS. Elementor\'s own data is never changed.', 'kbroo-studio' ); ?></p>
-					<p><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=' . Elementor\Migration::PAGE ) ); ?>"><?php esc_html_e( 'Open', 'kbroo-studio' ); ?></a></p>
-				</div>
-				<?php if ( current_user_can( 'manage_options' ) ) : ?>
-					<div class="card">
-						<h2 class="title"><?php esc_html_e( 'Form messages', 'kbroo-studio' ); ?></h2>
-						<p>
-							<?php
-							/* translators: %d: number of saved form messages. */
-							echo esc_html( sprintf( _n( '%d message sent through your forms.', '%d messages sent through your forms.', $forms, 'kbroo-studio' ), $forms ) );
-							?>
-						</p>
-						<p><a class="button" href="<?php echo esc_url( admin_url( 'edit.php?post_type=' . Forms::POST_TYPE ) ); ?>"><?php esc_html_e( 'View messages', 'kbroo-studio' ); ?></a></p>
-					</div>
-				<?php endif; ?>
-				<div class="card" id="kbroo-updates">
-					<h2 class="title"><?php esc_html_e( 'Updates', 'kbroo-studio' ); ?></h2>
-					<?php
-					$can_plugins = current_user_can( 'update_plugins' );
-					$can_themes  = current_user_can( 'update_themes' ) && '' !== self::hello_version();
-					$release     = $can_plugins ? Updater::latest() : null;
-					$plugin_next = $can_plugins ? Updater::pending_plugin_version() : '';
-					$plugin_next = '' !== $plugin_next && version_compare( $plugin_next, KBROO_STUDIO_VERSION, '>' ) ? $plugin_next : '';
-					$theme_next  = $can_themes ? Updater::pending_theme_version() : '';
-					$theme_next  = '' !== $theme_next && version_compare( $theme_next, self::hello_version(), '>' ) ? $theme_next : '';
-					if ( ! empty( $_GET['kbroo-checked'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks a message.
-						echo '<p><em>' . esc_html__( 'Checked GitHub for updates just now.', 'kbroo-studio' ) . '</em></p>';
-					}
+		AdminUi::title( __( 'Updates', 'kbroo-studio' ), $can_plugins || $can_themes ? array( array( __( 'Check for updates', 'kbroo-studio' ), self::check_updates_url() ) ) : array() );
+		if ( ! empty( $_GET['kbroo-checked'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks a message.
+			echo '<div class="notice notice-success inline"><p>' . esc_html__( 'Checked GitHub for updates just now.', 'kbroo-studio' ) . '</p></div>';
+		}
+
+		echo '<div class="kbroo-ui__grid kbroo-ui__grid--wide" id="kbroo-updates">';
+		// The plugin.
+		if ( '' !== $plugin_next ) {
+			/* translators: %s: version number. */
+			$text = '<p><strong>' . esc_html( sprintf( __( 'Version %s is out.', 'kbroo-studio' ), $plugin_next ) ) . '</strong></p>';
+		} elseif ( $release && version_compare( $release['version'], KBROO_STUDIO_VERSION, '>' ) ) {
+			/* translators: %s: version number. */
+			$text = '<p><strong>' . esc_html( sprintf( __( 'Version %s is out. Check for updates to get it.', 'kbroo-studio' ), $release['version'] ) ) . '</strong></p>';
+		} elseif ( $release ) {
+			$text = '<p>' . esc_html__( 'This is the latest release.', 'kbroo-studio' ) . '</p>';
+		} elseif ( $can_plugins && '' !== Updater::last_error() ) {
+			/* translators: %s: why the check failed, e.g. "GitHub answered with HTTP 403". */
+			$text = '<p><strong>' . esc_html( sprintf( __( 'Couldn\'t check GitHub for updates: %s. Try again in a few minutes.', 'kbroo-studio' ), Updater::last_error() ) ) . '</strong></p>';
+		} else {
+			$text = '';
+		}
+		$text .= '<p class="description">' . esc_html__( 'New versions come from GitHub releases and install like any plugin update. Turn on auto-updates for Kbroo Studio on the Plugins screen to have them installed for you.', 'kbroo-studio' ) . '</p>';
+		AdminUi::card(
+			array(
+				'title'       => __( 'Kbroo Studio plugin', 'kbroo-studio' ),
+				'status'      => '' !== $plugin_next ? 'off' : ( $release ? 'live' : '' ),
+				'status_text' => '' === $plugin_next ? __( 'Up to date:', 'kbroo-studio' ) : __( 'Update waiting:', 'kbroo-studio' ),
+				'badge'       => KBROO_STUDIO_VERSION,
+				'body'        => $text,
+				'foot'        => '' !== $plugin_next
+					? '<span class="kbroo-ui__foot-text"></span><a class="button button-primary" href="' . esc_url( Updater::update_plugin_url() ) . '">' . esc_html__( 'Update Kbroo Studio', 'kbroo-studio' ) . '</a>'
+					: '',
+			)
+		);
+		// The theme.
+		if ( '' !== self::hello_version() ) {
+			AdminUi::card(
+				array(
+					'title'       => __( 'Kbroo Hello theme', 'kbroo-studio' ),
+					'status'      => '' === $theme_next ? 'live' : 'off',
+					'status_text' => '' === $theme_next ? __( 'Up to date:', 'kbroo-studio' ) : __( 'Update waiting:', 'kbroo-studio' ),
+					'badge'       => self::hello_version(),
 					/* translators: %s: version number. */
-					echo '<p>' . esc_html( sprintf( __( 'Kbroo Studio %s.', 'kbroo-studio' ), KBROO_STUDIO_VERSION ) ) . ' ';
-					if ( '' !== $plugin_next ) {
-						/* translators: %s: version number. */
-						echo '<strong>' . esc_html( sprintf( __( 'Version %s is out.', 'kbroo-studio' ), $plugin_next ) ) . '</strong>';
-					} elseif ( $release && version_compare( $release['version'], KBROO_STUDIO_VERSION, '>' ) ) {
-						/* translators: %s: version number. */
-						echo '<strong>' . esc_html( sprintf( __( 'Version %s is out. Check for updates to get it.', 'kbroo-studio' ), $release['version'] ) ) . '</strong>';
-					} elseif ( $release ) {
-						esc_html_e( 'This is the latest release.', 'kbroo-studio' );
-					} elseif ( $can_plugins && '' !== Updater::last_error() ) {
-						/* translators: %s: why the check failed, e.g. "GitHub answered with HTTP 403". */
-						echo '<strong>' . esc_html( sprintf( __( 'Couldn\'t check GitHub for updates: %s. Try again in a few minutes.', 'kbroo-studio' ), Updater::last_error() ) ) . '</strong>';
-					}
-					echo '</p>';
-					if ( '' !== self::hello_version() ) {
-						/* translators: %s: version number. */
-						echo '<p>' . esc_html( sprintf( __( 'Kbroo Hello theme %s.', 'kbroo-studio' ), self::hello_version() ) ) . ' ';
-						if ( '' !== $theme_next ) {
-							/* translators: %s: version number. */
-							echo '<strong>' . esc_html( sprintf( __( 'Version %s is out.', 'kbroo-studio' ), $theme_next ) ) . '</strong>';
-						}
-						echo '</p>';
-					}
-					?>
-					<p class="description"><?php esc_html_e( 'New versions come from GitHub releases and install like any plugin update. Turn on auto-updates for Kbroo Studio on the Plugins screen to have them installed for you.', 'kbroo-studio' ); ?></p>
-					<?php if ( $can_plugins || $can_themes ) : ?>
-						<p>
-							<?php if ( '' !== $plugin_next ) : ?>
-								<a class="button button-primary" href="<?php echo esc_url( Updater::update_plugin_url() ); ?>"><?php esc_html_e( 'Update Kbroo Studio', 'kbroo-studio' ); ?></a>
-							<?php endif; ?>
-							<?php if ( '' !== $theme_next ) : ?>
-								<a class="button button-primary" href="<?php echo esc_url( Updater::update_theme_url() ); ?>"><?php esc_html_e( 'Update Kbroo Hello', 'kbroo-studio' ); ?></a>
-							<?php endif; ?>
-							<a class="button" href="<?php echo esc_url( self::check_updates_url() ); ?>"><?php esc_html_e( 'Check for updates', 'kbroo-studio' ); ?></a>
-						</p>
-					<?php endif; ?>
-				</div>
-			</div>
-
-			<h2><?php esc_html_e( 'Built with Kbroo Studio', 'kbroo-studio' ); ?></h2>
-			<?php if ( ! $query->posts ) : ?>
-				<p><?php esc_html_e( 'Nothing yet. Start a new page, or open any page and choose Edit with Kbroo Studio.', 'kbroo-studio' ); ?></p>
-			<?php else : ?>
-				<table class="widefat striped">
-					<thead>
-						<tr>
-							<th scope="col"><?php esc_html_e( 'Title', 'kbroo-studio' ); ?></th>
-							<th scope="col"><?php esc_html_e( 'Type', 'kbroo-studio' ); ?></th>
-							<th scope="col"><?php esc_html_e( 'Status', 'kbroo-studio' ); ?></th>
-							<th scope="col"><?php esc_html_e( 'Last changed', 'kbroo-studio' ); ?></th>
-						</tr>
-					</thead>
-					<tbody>
-						<?php
-						foreach ( $query->posts as $post ) :
-							$type   = get_post_type_object( $post->post_type );
-							$status = get_post_status_object( $post->post_status );
-							$title  = '' !== $post->post_title ? $post->post_title : __( '(no title)', 'kbroo-studio' );
-							?>
-							<tr>
-								<td>
-									<strong>
-										<?php if ( current_user_can( 'edit_post', $post->ID ) ) : ?>
-											<a href="<?php echo esc_url( Document::editor_url( $post ) ); ?>"><?php echo esc_html( $title ); ?></a>
-										<?php else : ?>
-											<?php echo esc_html( $title ); ?>
-										<?php endif; ?>
-									</strong>
-									<div class="row-actions visible">
-										<?php if ( current_user_can( 'edit_post', $post->ID ) ) : ?>
-											<a href="<?php echo esc_url( Document::editor_url( $post ) ); ?>"><?php esc_html_e( 'Edit with Kbroo Studio', 'kbroo-studio' ); ?></a> |
-										<?php endif; ?>
-										<a href="<?php echo esc_url( get_permalink( $post ) ); ?>"><?php esc_html_e( 'View', 'kbroo-studio' ); ?></a>
-									</div>
-								</td>
-								<td><?php echo esc_html( $type ? $type->labels->singular_name : $post->post_type ); ?></td>
-								<td><?php echo esc_html( $status ? $status->label : $post->post_status ); ?></td>
-								<td><?php echo esc_html( sprintf( /* translators: %s: time ago. */ __( '%s ago', 'kbroo-studio' ), human_time_diff( get_post_modified_time( 'U', true, $post ), time() ) ) ); ?></td>
-							</tr>
-						<?php endforeach; ?>
-					</tbody>
-				</table>
-				<?php if ( $query->found_posts > count( $query->posts ) ) : ?>
-					<p class="description">
-						<?php
-						/* translators: 1: number shown, 2: total. */
-						echo esc_html( sprintf( __( 'Showing the %1$d most recently changed of %2$d. The Pages and Posts lists mark the rest "Kbroo Studio".', 'kbroo-studio' ), count( $query->posts ), $query->found_posts ) );
-						?>
-					</p>
-				<?php endif; ?>
-			<?php endif; ?>
-		</div>
-		<style>
-			.kbroo-admin__cards { display: flex; flex-wrap: wrap; gap: 16px; margin: 16px 0 24px; }
-			.kbroo-admin__cards .card { flex: 1 1 260px; max-width: 420px; margin: 0; }
-		</style>
-		<?php
+					'body'        => '<p>' . ( '' !== $theme_next ? '<strong>' . esc_html( sprintf( __( 'Version %s is out.', 'kbroo-studio' ), $theme_next ) ) . '</strong>' : esc_html__( 'The theme made to go with Kbroo Studio.', 'kbroo-studio' ) ) . '</p>',
+					'foot'        => '' !== $theme_next
+						? '<span class="kbroo-ui__foot-text"></span><a class="button button-primary" href="' . esc_url( Updater::update_theme_url() ) . '">' . esc_html__( 'Update Kbroo Hello', 'kbroo-studio' ) . '</a>'
+						: '',
+				)
+			);
+		}
+		echo '</div>';
 	}
 }

@@ -8,7 +8,7 @@ In progress towards v1. Done so far: full-screen editor, sections and columns, i
 
 ## Moving from Elementor
 
-**Kbroo Studio > Move from Elementor** in the WordPress admin menu:
+**Kbroo Studio > Move from Elementor** in the WordPress admin menu (shown while the Elementor plugin is active):
 
 1. **Import colours and fonts** copies Elementor's Site Settings (global colours and fonts) into Kbroo Studio's, keeping their ids so converted pages stay linked to them. Fonts the pages use are added from Google Fonts.
 2. **Convert** each page (or use the *Convert to Kbroo Studio* row and bulk actions in the Pages list). Sections, inner sections, columns, containers and the widgets Kbroo Studio has keep their settings; widgets it does not have yet become fallback blocks that still show (live while Elementor is active, otherwise as they looked when converted). The report lists those blocks and any settings not carried over yet. The page's *Hide title* and page layout carry over too (Elementor Canvas becomes Canvas, Elementor Full Width becomes Full width); Elementor's own page template is left as it was.
@@ -47,7 +47,12 @@ Requires WordPress 6.2+ and PHP 7.4+.
 
 ## Using it
 
-Kbroo Studio has its own menu in the WordPress admin sidebar. Its **Overview** page lists the pages built with Kbroo Studio, has a **New page** button that opens a blank page in the editor, and links to the site colours, fonts and CSS, **Templates**, **Move from Elementor** and **Form messages**.
+Kbroo Studio has its own menu in the WordPress admin sidebar: **Overview**, **Theme builder**, **Templates**, **Form messages** and, while the Elementor plugin is active, **Move from Elementor**. Every page under it has the same layout as the Theme builder: the title with its buttons and a line saying what the page is for, a side panel to move around the page (with counts), and white cards with live previews.
+
+- **Overview**: the pages and posts built with Kbroo Studio as preview cards (filter by pages, posts or drafts), tiles linking to the site parts showing, templates, form messages and Elementor pages still to move over, **Site styles** (the global colours, fonts and CSS, with a button to edit them) and **Updates**. **New page** opens a blank page in the editor.
+- **Templates**: saved sections and pages as preview cards, by type. *List view* opens WordPress's own list for searching, bulk actions and the trash.
+- **Form messages**: messages sent through forms, by the page they were sent from. *List view* opens WordPress's own list for bulk deleting.
+- **Move from Elementor**: its four steps in the side panel. When Elementor is switched off, this page, the *Convert to Kbroo Studio* and *Switch back to Elementor* links and the bulk action in the Pages and Posts lists are hidden; converted pages keep working, and everything comes back when Elementor is switched on again.
 
 ![The Kbroo Studio admin menu and Overview page](docs/screenshots/admin-menu.png)
 
@@ -97,7 +102,7 @@ In the editor:
 
 ![Shape dividers and custom CSS converted from Elementor](docs/screenshots/shape-dividers.png)
 
-- **Templates** (folder icon in the top bar, or the Templates button under the page): save the whole page, or right-click a section or container and choose *Save as template*. Templates are sections or pages; search and filter them and insert one with a click (it goes at the end of the page and can be undone). An inserted template is a copy, so changing the template later leaves pages alone. Templates are listed under Kbroo Studio > **Templates**, where *New template* starts one from scratch in the editor; they never show on the site by themselves.
+- **Templates** (folder icon in the top bar, or the Templates button under the page): save the whole page, or right-click a section or container and choose *Save as template*. Templates are sections or pages; search and filter them and insert one with a click (it goes at the end of the page and can be undone). An inserted template is a copy, so changing the template later leaves pages alone. Templates are listed under Kbroo Studio > **Templates** as preview cards, where *New section* and *New page template* start one from scratch in the editor; they never show on the site by themselves.
 - Click the page title in the top bar to rename the page or template.
 - **Theme builder** (Kbroo Studio > Theme builder): your site's parts in one place, apart from the Templates library of sections and pages you build pages from. Pick a type on the left (Header, Footer, Single post, Single page, Archive, Search results, Loop item, Error 404) to see each one as a live preview card, with a green dot when it is showing on the site, **Instances** (where it shows, such as *Entire site* or *All posts*), **Edit**, **Edit conditions** (opens the editor at *Where this template shows*) and **Switch on / off**. *Add new ...* starts one of that type.
 - **Header and footer**: in the Theme builder, *Add new header* or *Add new footer* opens one in the editor. Build it like any page; the **Nav menu** (a WordPress menu from Appearance > Menus, across or down, with drop-down submenus and a burger menu on tablets or phones, or always: it opens as a drop-down, a side panel or a full-screen menu, with its own button icon, close icon, colours, fonts, spacing, dividers and shade), **Site logo** and **Site title** widgets are made for it. The eye icon in the top bar sets **where it shows**: the entire site, the front page, all pages, all posts, the blog and archives, the 404 page, or chosen pages and posts, with exceptions. It can be switched off, and a header can stick to the top while scrolling. Where several fit a page, the most specific wins. It replaces the theme's own header or footer in classic themes (via `get_header` / `get_footer`) and in block themes (the header and footer template parts).
@@ -150,6 +155,8 @@ In the editor:
 | Revisions | `src/Revisions.php` |
 | Template library (`kbroo_template` posts, `GET/POST /wp-json/kbroo/v1/templates`) | `src/Templates.php` |
 | Admin menu and Overview | `src/Admin.php` |
+| Shared admin page layout (side panel, cards, previews) | `src/AdminUi.php`, `assets/css/admin.css` |
+| Templates and Form messages admin pages | `src/TemplatesAdmin.php`, `src/FormsAdmin.php` |
 | Shape dividers | `src/ShapeDividers.php` |
 | Theme builder: header, footer, archive, search results, single and 404 templates (display rules, replacing the theme's) | `src/ThemeBuilder.php`, `src/ThemeBuilderAdmin.php` (the Theme builder admin page), `templates/site-header.php`, `templates/site-footer.php`, `templates/site-template.php` |
 | Dynamic post widgets (Post title, content, featured image, info...) | `src/Widgets/DynamicPost.php`, `src/Widgets/Post*.php`, `src/Widgets/AuthorBox.php` |

@@ -92,7 +92,7 @@ final class Editor {
 			$layout     = $result['layout'];
 			$conversion = array(
 				'fallbacks' => count( $result['report']['fallbacks'] ),
-				'toolsUrl'  => admin_url( 'admin.php?page=' . Elementor\Migration::PAGE ),
+				'toolsUrl'  => Elementor\Migration::elementor_active() ? Elementor\Migration::page_url() : '',
 			);
 		}
 
@@ -116,7 +116,7 @@ final class Editor {
 			'displayPicks'   => $is_template ? ThemeBuilder::pickables( Templates::type_of( $post ) ) : array(),
 			'siteUrl'        => home_url( '/' ),
 			'siteTimeOffset' => wp_timezone()->getOffset( new \DateTime( 'now' ) ),
-			'templatesAdminUrl' => admin_url( 'edit.php?post_type=' . Templates::POST_TYPE ),
+			'templatesAdminUrl' => TemplatesAdmin::url(),
 			'canSaveTemplates' => current_user_can( 'publish_pages' ),
 			'postId'         => $post->ID,
 			'title'          => get_the_title( $post ),
@@ -126,7 +126,7 @@ final class Editor {
 			'canPublish'     => $type ? current_user_can( $type->cap->publish_posts ) : false,
 			'permalink'      => get_permalink( $post ),
 			'previewUrl'     => get_preview_post_link( $post ),
-			'wpEditUrl'      => $is_template ? ( ThemeBuilderAdmin::is_theme_type( Templates::type_of( $post ) ) ? ThemeBuilderAdmin::url( Templates::type_of( $post ) ) : admin_url( 'edit.php?post_type=' . Templates::POST_TYPE ) ) : get_edit_post_link( $post, 'raw' ),
+			'wpEditUrl'      => $is_template ? ( ThemeBuilderAdmin::is_theme_type( Templates::type_of( $post ) ) ? ThemeBuilderAdmin::url( Templates::type_of( $post ) ) : TemplatesAdmin::url() ) : get_edit_post_link( $post, 'raw' ),
 			'restUrl'        => esc_url_raw( rest_url( Rest::NAMESPACE . '/documents/' . $post->ID ) ),
 			'nonce'          => wp_create_nonce( 'wp_rest' ),
 			'layout'         => $layout,
