@@ -62,6 +62,7 @@ final class Plugin {
 			( new TemplatesAdmin() )->hooks();
 			( new TemplateFiles( $this->widgets, $this->renderer ) )->hooks();
 			( new FormsAdmin() )->hooks();
+			( new HelpAdmin() )->hooks();
 		}
 		( new Forms( $this->widgets ) )->hooks();
 		( new Templates( $this->widgets, $this->renderer ) )->hooks();

@@ -3,7 +3,7 @@
  * The Kbroo Studio menu in the WordPress admin sidebar. Its first page is
  * an overview: pages built with Kbroo Studio as cards with a preview, a
  * button for a new page, the site styles and updates. Every page under the
- * menu (Theme builder, Templates, Form messages, Move from Elementor) uses
+ * menu (Theme builder, Templates, Form messages, Move from Elementor, Help) uses
  * the same layout, see AdminUi.
  *
  * @package KbrooStudio
@@ -119,8 +119,8 @@ final class Admin {
 
 	/**
 	 * One order for the menu, whatever order the pages were added in:
-	 * Overview, Theme builder, Templates, Form messages, then Move from
-	 * Elementor (only while Elementor is active). WordPress's own lists of
+	 * Overview, Theme builder, Templates, Form messages, Move from
+	 * Elementor (only while Elementor is active), then Help. WordPress's own lists of
 	 * templates and form messages are left out of the menu: their pages
 	 * here link to them as "List view".
 	 */
@@ -129,7 +129,7 @@ final class Admin {
 		if ( empty( $submenu[ self::MENU ] ) ) {
 			return;
 		}
-		$order = array( self::MENU, ThemeBuilderAdmin::PAGE, TemplatesAdmin::PAGE, FormsAdmin::PAGE, Elementor\Migration::PAGE );
+		$order = array( self::MENU, ThemeBuilderAdmin::PAGE, TemplatesAdmin::PAGE, FormsAdmin::PAGE, Elementor\Migration::PAGE, HelpAdmin::PAGE );
 		$items = array_filter(
 			$submenu[ self::MENU ],
 			function ( $item ) {

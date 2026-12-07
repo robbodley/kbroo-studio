@@ -83,3 +83,11 @@
 .kbroo-ui__tool .dashicons { font-size: 16px; width: 16px; height: 16px; }
 .kbroo-ui__import-card { margin-bottom: 24px; }
 .kbroo-ui__import { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 4px; }
+
+/* Help */
+.kbroo-ui__grid--help { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); align-items: start; margin-bottom: 32px; }
+.kbroo-ui__help-intro { max-width: 900px; margin: -8px 0 16px; color: #50575e; }
+.kbroo-ui__help-list { margin: 8px 0 4px 18px; list-style: disc; }
+.kbroo-ui__help-list li { margin-bottom: 6px; }
+.kbroo-ui__card-body kbd { font-size: 11px; padding: 1px 4px; }
+.kbroo-ui__help-version { color: #646970; font-size: 12px; }

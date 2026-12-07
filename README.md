@@ -47,14 +47,16 @@ Requires WordPress 6.2+ and PHP 7.4+.
 
 ## Using it
 
-Kbroo Studio has its own menu in the WordPress admin sidebar: **Overview**, **Theme builder**, **Templates**, **Form messages** and, while the Elementor plugin is active, **Move from Elementor**. Every page under it has the same layout as the Theme builder: the title with its buttons and a line saying what the page is for, a side panel to move around the page (with counts), and white cards with live previews.
+Kbroo Studio has its own menu in the WordPress admin sidebar: **Overview**, **Theme builder**, **Templates**, **Form messages**, **Move from Elementor** (while the Elementor plugin is active) and **Help**. Every page under it has the same layout as the Theme builder: the title with its buttons and a line saying what the page is for, a side panel to move around the page (with counts), and white cards with live previews.
 
 - **Overview**: the pages and posts built with Kbroo Studio as preview cards (filter by pages, posts or drafts), tiles linking to the site parts showing, templates, form messages and Elementor pages still to move over, **Site styles** (the global colours, fonts and CSS, with a button to edit them) and **Updates**. **New page** opens a blank page in the editor.
 - **Templates**: saved sections and pages as preview cards, by type. *List view* opens WordPress's own list for searching, bulk actions and the trash.
 - **Form messages**: messages sent through forms, by the page they were sent from. *List view* opens WordPress's own list for bulk deleting.
+- **Help**: a guide to everything Kbroo Studio does, by topic (getting started, the editor, widgets, styling and effects, show and hide, page settings and Canvas, site styles, templates, the Theme builder, forms, moving from Elementor and updates), with *Everything* to read it all on one page. Each topic links to the page it is about.
 - **Move from Elementor**: its four steps in the side panel. When Elementor is switched off, this page, the *Convert to Kbroo Studio* and *Switch back to Elementor* links and the bulk action in the Pages and Posts lists are hidden; converted pages keep working, and everything comes back when Elementor is switched on again.
 
 ![The Kbroo Studio admin menu and Overview page](docs/screenshots/admin-menu.png)
+![Kbroo Studio > Help](docs/screenshots/help.png)
 
 Open a page or post with any of these:
 
@@ -165,6 +167,7 @@ In the editor:
 | Admin menu and Overview | `src/Admin.php` |
 | Shared admin page layout (side panel, cards, previews) | `src/AdminUi.php`, `assets/css/admin.css` |
 | Templates and Form messages admin pages | `src/TemplatesAdmin.php`, `src/FormsAdmin.php` |
+| Help page (the guide's text lives here; update it with new features) | `src/HelpAdmin.php` |
 | Template bin, .json export and import | `src/TemplateFiles.php` |
 | Shape dividers | `src/ShapeDividers.php` |
 | Theme builder: header, footer, archive, search results, single and 404 templates (display rules, replacing the theme's) | `src/ThemeBuilder.php`, `src/ThemeBuilderAdmin.php` (the Theme builder admin page), `templates/site-header.php`, `templates/site-footer.php`, `templates/site-template.php` |
