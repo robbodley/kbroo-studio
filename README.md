@@ -62,6 +62,10 @@ Open a page or post with any of these:
 - the **Edit with Kbroo Studio** row link in the Pages / Posts lists
 - the **Edit with Kbroo Studio** admin bar link on the front end
 
+Once a page is built with Kbroo Studio, the WordPress editors (classic and block) show a *Built with Kbroo Studio* notice and the button in place of the page's text, since that text is only a backup copy and editing it there would change nothing. The title and the other boxes and sidebar settings still work, and saving there (or an autosave) leaves the page's content as it is.
+
+![The classic editor on a Kbroo Studio page](docs/screenshots/classic-editor-builder.png)
+
 In the editor:
 
 - Drag a widget from the left panel into a column, or between sections to start a new one. Clicking a widget adds it after the selected element.
