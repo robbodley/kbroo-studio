@@ -35,6 +35,10 @@ final class Editor {
 		add_filter( 'page_row_actions', array( $this, 'row_action' ), 10, 2 );
 		add_filter( 'post_row_actions', array( $this, 'row_action' ), 10, 2 );
 		add_filter( 'display_post_states', array( $this, 'post_state' ), 10, 2 );
+
+		// The WordPress editors don't change a builder page's content.
+		add_filter( 'wp_insert_post_data', array( $this, 'keep_classic_content' ), 10, 2 );
+		add_action( 'rest_api_init', array( $this, 'keep_rest_content_hooks' ) );
 	}
 
 	/**
@@ -153,7 +157,10 @@ final class Editor {
 	}
 
 	/**
-	 * Button under the title in the classic editor.
+	 * Under the title in the classic editor: the launch button, or for a page
+	 * built with Kbroo Studio a notice in place of the content box. The page
+	 * is laid out from the builder's own data, so its HTML copy in the content
+	 * box is only a backup and editing it there would change nothing.
 	 *
 	 * @param WP_Post $post Post being edited.
 	 */
@@ -161,11 +168,94 @@ final class Editor {
 		if ( ! Document::supports( $post ) || ! current_user_can( 'edit_post', $post->ID ) ) {
 			return;
 		}
-		printf(
-			'<p class="kbroo-launch"><a class="button button-primary button-hero" href="%s">%s</a></p>',
-			esc_url( Document::editor_url( $post ) ),
-			esc_html__( 'Edit with Kbroo Studio', 'kbroo-studio' )
-		);
+
+		if ( ! Document::is_built_with_kbroo( $post ) ) {
+			printf(
+				'<p class="kbroo-launch"><a class="button button-primary button-hero" href="%s">%s</a></p>',
+				esc_url( Document::editor_url( $post ) ),
+				esc_html__( 'Edit with Kbroo Studio', 'kbroo-studio' )
+			);
+			return;
+		}
+
+		// The content box comes right after this action: without editor
+		// support it isn't printed, so its text can't be edited or posted.
+		// The title, excerpt and other boxes stay as they are.
+		remove_post_type_support( $post->post_type, 'editor' );
+
+		$type = get_post_type_object( $post->post_type );
+		?>
+		<div class="kbroo-builder-notice">
+			<span class="kbroo-builder-notice__logo" aria-hidden="true"></span>
+			<h2 class="kbroo-builder-notice__title"><?php esc_html_e( 'Built with Kbroo Studio', 'kbroo-studio' ); ?></h2>
+			<p class="kbroo-builder-notice__text">
+				<?php
+				printf(
+					/* translators: %s: post type name, such as "page". */
+					esc_html__( 'The content of this %s is edited in Kbroo Studio. The title and the boxes on this screen can still be changed and saved here.', 'kbroo-studio' ),
+					esc_html( $type ? strtolower( $type->labels->singular_name ) : __( 'page', 'kbroo-studio' ) )
+				);
+				?>
+			</p>
+			<a class="button button-primary button-hero" href="<?php echo esc_url( Document::editor_url( $post ) ); ?>"><?php esc_html_e( 'Edit with Kbroo Studio', 'kbroo-studio' ); ?></a>
+		</div>
+		<style>
+			.kbroo-builder-notice { margin: 20px 0; padding: 40px 24px; background: #fff; border: 1px solid #c3c4c7; text-align: center; }
+			.kbroo-builder-notice__logo { display: inline-block; width: 40px; height: 40px; background: #1d2327; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3 2h14a1 1 0 0 1 1 1v4H2V3a1 1 0 0 1 1-1zm-1 7h7v9H3a1 1 0 0 1-1-1V9zm9 0h7v3h-7V9zm0 5h7v3a1 1 0 0 1-1 1h-6v-4z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3 2h14a1 1 0 0 1 1 1v4H2V3a1 1 0 0 1 1-1zm-1 7h7v9H3a1 1 0 0 1-1-1V9zm9 0h7v3h-7V9zm0 5h7v3a1 1 0 0 1-1 1h-6v-4z'/%3E%3C/svg%3E") center / contain no-repeat; }
+			.kbroo-builder-notice__title { margin: 12px 0 8px; padding: 0; font-size: 18px; font-weight: 600; }
+			.kbroo-builder-notice__text { max-width: 520px; margin: 0 auto 20px; color: #50575e; }
+		</style>
+		<?php
+	}
+
+	/**
+	 * A classic editor save or autosave of a builder page keeps the content
+	 * it has. The content box isn't shown for these pages, so whatever came
+	 * with the form (an empty box, or TinyMCE's rewrite of the HTML) is not
+	 * something the user typed.
+	 *
+	 * @param array $data    Slashed post data about to be saved.
+	 * @param array $postarr Slashed data passed to wp_insert_post().
+	 */
+	public function keep_classic_content( $data, $postarr ) {
+		if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
+			return $data; // The block editor: see keep_rest_content().
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Core checked the nonce; this only reads which form it was.
+		$classic_save = isset( $_POST['action'] ) && 'editpost' === $_POST['action'];
+		$autosave     = defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE;
+		if ( ! $classic_save && ! $autosave ) {
+			return $data;
+		}
+
+		// An autosave of a published page is a revision of it.
+		$id = 'revision' === ( $data['post_type'] ?? '' ) ? (int) ( $data['post_parent'] ?? 0 ) : (int) ( $postarr['ID'] ?? 0 );
+		if ( $id && Document::supports( $id ) && Document::is_built_with_kbroo( $id ) ) {
+			$data['post_content'] = wp_slash( (string) get_post_field( 'post_content', $id, 'raw' ) );
+		}
+		return $data;
+	}
+
+	/**
+	 * The same for saves and autosaves from the block editor (or anything else
+	 * using the WordPress REST API): the content of a builder page stays.
+	 * Kbroo Studio saves through its own route, which this doesn't touch.
+	 */
+	public function keep_rest_content_hooks(): void {
+		foreach ( Document::post_types() as $post_type ) {
+			add_filter( 'rest_pre_insert_' . $post_type, array( $this, 'keep_rest_content' ), 10, 2 );
+		}
+	}
+
+	/**
+	 * @param \stdClass        $prepared Post about to be saved.
+	 * @param \WP_REST_Request $request  Request.
+	 */
+	public function keep_rest_content( $prepared, $request ) {
+		if ( ! empty( $prepared->ID ) && isset( $prepared->post_content ) && Document::is_built_with_kbroo( $prepared->ID ) ) {
+			$prepared->post_content = (string) get_post_field( 'post_content', $prepared->ID, 'raw' );
+		}
+		return $prepared;
 	}
 
 	/**
@@ -191,7 +281,9 @@ final class Editor {
 				'editorUrl' => Document::editor_url( $post ),
 				'isBuilder' => Document::is_built_with_kbroo( $post ),
 				'label'     => __( 'Edit with Kbroo Studio', 'kbroo-studio' ),
-				'notice'    => __( 'This page is built with Kbroo Studio. Changes made here are replaced the next time it is saved in Kbroo Studio.', 'kbroo-studio' ),
+				'title'     => __( 'Built with Kbroo Studio', 'kbroo-studio' ),
+				'text'      => __( 'The content is edited in Kbroo Studio. The title and the settings in the sidebar can still be changed and saved here.', 'kbroo-studio' ),
+				'titleLabel' => __( 'Title', 'kbroo-studio' ),
 			)
 		);
 	}
