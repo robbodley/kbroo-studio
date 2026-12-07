@@ -1976,3 +1976,93 @@ input[type="checkbox"].kb-switch:focus-visible {
 :where(.kb-canvas-wrap[data-device="mobile"]) .kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(8) { order: 3; }
 :where(.kb-canvas-wrap[data-device="mobile"]) .kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(9) { order: 2; }
 :where(.kb-canvas-wrap[data-device="mobile"]) .kbroo-section--reverse-mobile > .kbroo-container > .kbroo-row > :nth-child(10) { order: 1; }
+
+/* Site header and footer around a page (see updateSiteFrames()): shown as
+   they will look, not editable; the label links to the Theme builder. */
+.kb-site-area {
+	position: relative;
+	margin: 0 auto;
+	background: #fff;
+	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+	transition: max-width 0.2s ease;
+}
+
+.kb-site-area[hidden] {
+	display: none;
+}
+
+/* Still laid out at the canvas width while loading, so it measures right. */
+.kb-site-area.is-loading,
+.kb-site-area.is-empty {
+	box-shadow: none;
+	pointer-events: none;
+}
+
+.kb-site-area.is-loading .kb-site-area__label,
+.kb-site-area.is-empty .kb-site-area__label {
+	display: none;
+}
+
+.kb-site-area__frame {
+	display: block;
+	width: 100%;
+	height: 0;
+	border: 0;
+	pointer-events: none;
+}
+
+.kb-site-area::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	outline: 1px dashed transparent;
+	outline-offset: -1px;
+	transition: outline-color 0.15s ease, background-color 0.15s ease;
+}
+
+.kb-site-area:hover::after {
+	outline-color: #94a3b8;
+	background: rgba(148, 163, 184, 0.08);
+}
+
+.kb-site-area__label {
+	position: absolute;
+	z-index: 2;
+	right: 8px;
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	padding: 4px 10px;
+	border-radius: 4px;
+	background: #1e293b;
+	color: #fff;
+	font: 12px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+	opacity: 0;
+	transition: opacity 0.15s ease;
+	white-space: nowrap;
+}
+
+.kb-site-area--header .kb-site-area__label {
+	bottom: 8px;
+}
+
+.kb-site-area--footer .kb-site-area__label {
+	top: 8px;
+}
+
+.kb-site-area:hover .kb-site-area__label,
+.kb-site-area__label:focus-within {
+	opacity: 1;
+}
+
+.kb-site-area__label a {
+	color: #93c5fd;
+}
+
+/* The page sits between them as one sheet: its first child's margin
+   stays inside it rather than opening a gap under the header. */
+.kb-canvas-wrap.has-site-frames .kb-canvas {
+	display: flow-root;
+	min-height: 320px;
+}

@@ -53,6 +53,7 @@ final class Plugin {
 		$this->theme_builder->hooks();
 		( new ThemeBuilderAdmin() )->hooks();
 		( new TemplatePreview() )->hooks();
+		( new EditorFrame() )->hooks();
 		( new Revisions() )->hooks();
 		( new PageSettings() )->hooks();
 		( new AdminUi() )->hooks(); // Also hides the admin bar in page previews.

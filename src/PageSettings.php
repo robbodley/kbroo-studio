@@ -111,7 +111,9 @@ final class PageSettings {
 	 * with Kbroo Studio (switching a page back to Elementor turns it off).
 	 */
 	public static function current_layout(): string {
-		if ( ! is_singular() ) {
+		// The editor's header and footer frame shows both whatever the page's
+		// saved layout (the editor hides them for Canvas itself).
+		if ( ! is_singular() || EditorFrame::active() ) {
 			return '';
 		}
 		$post = get_queried_object();
@@ -126,6 +128,9 @@ final class PageSettings {
 	 * or footer: our Canvas layout, or Kbroo Hello's own Canvas template.
 	 */
 	public static function is_canvas_request(): bool {
+		if ( EditorFrame::active() ) {
+			return false;
+		}
 		return 'canvas' === self::current_layout() || ( is_singular() && is_page_template( 'templates/canvas.php' ) );
 	}
 

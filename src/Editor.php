@@ -126,6 +126,15 @@ final class Editor {
 			'title'          => get_the_title( $post ),
 			'status'         => $post->post_status,
 			'page'           => $page,
+			'siteFrame'      => $page ? array(
+				'header'     => EditorFrame::url( $post, 'header' ),
+				'footer'     => EditorFrame::url( $post, 'footer' ),
+				'origin'     => self::origin( home_url( '/' ) ),
+				// Kbroo Hello's own Canvas page template: also blank.
+				'themeCanvas' => 'templates/canvas.php' === get_page_template_slug( $post ),
+				'headerAdminUrl' => ThemeBuilderAdmin::url( 'header' ),
+				'footerAdminUrl' => ThemeBuilderAdmin::url( 'footer' ),
+			) : null,
 			'postTypeLabel'  => $type ? $type->labels->singular_name : '',
 			'canPublish'     => $type ? current_user_can( $type->cap->publish_posts ) : false,
 			'permalink'      => get_permalink( $post ),
@@ -154,6 +163,12 @@ final class Editor {
 			'canUnfilteredHtml' => current_user_can( 'unfiltered_html' ),
 			'revisionsUrl'   => esc_url_raw( rest_url( Rest::NAMESPACE . '/documents/' . $post->ID . '/revisions' ) ),
 		);
+	}
+
+	/** A URL's scheme, host and port. */
+	private static function origin( string $url ): string {
+		$parts = wp_parse_url( $url );
+		return ( $parts['scheme'] ?? 'https' ) . '://' . ( $parts['host'] ?? '' ) . ( isset( $parts['port'] ) ? ':' . $parts['port'] : '' );
 	}
 
 	/**
