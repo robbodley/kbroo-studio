@@ -75,3 +75,11 @@
 .kbroo-ui__pages { margin-top: 20px; }
 .kbroo-ui__pages .page-numbers { display: inline-block; padding: 4px 10px; background: #fff; border: 1px solid #dcdcde; text-decoration: none; }
 .kbroo-ui__pages .page-numbers.current { background: #1d2327; border-color: #1d2327; color: #fff; }
+
+/* Icon links in a card's head (Export, Trash) */
+.kbroo-ui__tool { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 3px; color: #50575e; text-decoration: none; }
+.kbroo-ui__tool:hover, .kbroo-ui__tool:focus { background: #f0f0f1; color: #1d2327; }
+.kbroo-ui__tool.is-danger:hover, .kbroo-ui__tool.is-danger:focus { color: #b32d2e; }
+.kbroo-ui__tool .dashicons { font-size: 16px; width: 16px; height: 16px; }
+.kbroo-ui__import-card { margin-bottom: 24px; }
+.kbroo-ui__import { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 4px; }

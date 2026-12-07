@@ -119,9 +119,12 @@ final class ThemeBuilderAdmin {
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A list filter.
 		$current = sanitize_key( wp_unslash( $_GET['type'] ?? '' ) );
+		$is_bin  = 'bin' === $current;
 		$current = self::is_theme_type( $current ) ? $current : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Shows a form.
+		$import  = ! empty( $_GET['import'] );
 		$labels  = self::labels();
-		$all     = self::templates( self::TYPES );
+		$all     = self::all_parts();
 		$counts  = array_fill_keys( self::TYPES, 0 );
 		foreach ( $all as $post ) {
 			$counts[ Templates::type_of( $post ) ] = ( $counts[ Templates::type_of( $post ) ] ?? 0 ) + 1;
@@ -151,12 +154,20 @@ final class ThemeBuilderAdmin {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A notice after a redirect.
 		$toggled = sanitize_key( wp_unslash( $_GET['kbroo-toggled'] ?? '' ) );
 
+		$actions = $add ? array( $add ) : array();
+		if ( $can_add ) {
+			$actions[] = array( __( 'Import .json', 'kbroo-studio' ), add_query_arg( 'import', 1, self::url( $current ) ) );
+		}
+		if ( $all ) {
+			$actions[] = array( __( 'Export all', 'kbroo-studio' ), TemplateFiles::url( 'export-all', 0, 'tb' ) );
+		}
 		AdminUi::open(
 			__( 'Theme builder', 'kbroo-studio' ),
 			__( 'The parts of your site built with Kbroo Studio: headers, footers and the templates for posts, pages, archives, search results and the 404 page. Sections and pages to build pages from stay under Templates.', 'kbroo-studio' ),
-			$add ? array( $add ) : array(),
+			$actions,
 			'theme-builder'
 		);
+		TemplateFiles::notice( 'tb' );
 		if ( 'on' === $toggled || 'off' === $toggled ) {
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( 'on' === $toggled ? __( 'Switched on: it now shows on the site where its conditions say.', 'kbroo-studio' ) : __( 'Switched off: the theme\'s own (or another template) shows instead.', 'kbroo-studio' ) ) . '</p></div>';
 		}
@@ -166,7 +177,7 @@ final class ThemeBuilderAdmin {
 				'label'   => __( 'All parts', 'kbroo-studio' ),
 				'url'     => self::url(),
 				'icon'    => 'dashicons-filter',
-				'current' => '' === $current,
+				'current' => '' === $current && ! $is_bin,
 			),
 			array( 'heading' => __( 'Site parts', 'kbroo-studio' ) ),
 		);
@@ -179,7 +190,23 @@ final class ThemeBuilderAdmin {
 				'current' => $type === $current,
 			);
 		}
+		$nav[] = array( 'heading' => __( 'Manage', 'kbroo-studio' ) );
+		$nav[] = array(
+			'label'   => __( 'Bin', 'kbroo-studio' ),
+			'url'     => self::url( 'bin' ),
+			'icon'    => 'dashicons-trash',
+			'count'   => count( TemplateFiles::binned( 'tb' ) ),
+			'current' => $is_bin,
+		);
 		AdminUi::nav( $nav, __( 'Site parts', 'kbroo-studio' ) );
+		if ( $import ) {
+			TemplateFiles::import_form( 'tb', $current );
+		}
+		if ( $is_bin ) {
+			TemplateFiles::render_bin( 'tb' );
+			AdminUi::close();
+			return;
+		}
 		AdminUi::title( '' === $current ? __( 'Your site\'s parts', 'kbroo-studio' ) : $labels[ $current ] );
 
 		if ( ! $shown ) {
@@ -202,8 +229,43 @@ final class ThemeBuilderAdmin {
 		AdminUi::close();
 	}
 
+	/**
+	 * Every site part, newest change first.
+	 *
+	 * @return WP_Post[]
+	 */
+	public static function all_parts(): array {
+		return self::templates( self::TYPES );
+	}
+
 	private static function new_url( string $type ): string {
 		return admin_url( 'post-new.php?post_type=' . Templates::POST_TYPE . '&template_type=' . $type );
+	}
+
+	/**
+	 * Export and Trash for a template's card.
+	 *
+	 * @param string $back tb or templates.
+	 * @param string $type Side panel filter to come back to.
+	 */
+	public static function card_tools( WP_Post $post, string $back, string $type ): array {
+		$tools = array();
+		if ( current_user_can( 'edit_post', $post->ID ) ) {
+			$tools[] = array(
+				'label' => __( 'Export .json', 'kbroo-studio' ),
+				'url'   => TemplateFiles::url( 'export', $post->ID, $back ),
+				'icon'  => 'dashicons-download',
+			);
+		}
+		if ( current_user_can( 'delete_post', $post->ID ) ) {
+			$tools[] = array(
+				'label'  => __( 'Move to the bin', 'kbroo-studio' ),
+				'url'    => TemplateFiles::url( 'trash', $post->ID, $back, $type ),
+				'icon'   => 'dashicons-trash',
+				'danger' => true,
+			);
+		}
+		return $tools;
 	}
 
 	/**
@@ -254,6 +316,7 @@ final class ThemeBuilderAdmin {
 				'preview_class' => $preview_class,
 				'foot'          => $foot,
 				'foot_icon'     => 'dashicons-networking',
+				'tools'         => self::card_tools( $post, 'tb', $show_type ? '' : $type ),
 				'attrs'         => ' data-kbroo-template="' . (int) $post->ID . '"',
 			)
 		);
