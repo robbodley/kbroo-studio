@@ -35,6 +35,7 @@ final class Admin {
 		add_action( 'admin_post_' . self::NEW_PAGE, array( $this, 'new_page' ) );
 		add_action( 'admin_post_' . self::CHECK_UPDATES, array( $this, 'check_updates' ) );
 		add_action( 'admin_notices', array( $this, 'old_theme_notice' ) );
+		add_action( 'admin_head', array( $this, 'menu_css' ) );
 	}
 
 	/**
@@ -120,7 +121,8 @@ final class Admin {
 	/**
 	 * One order for the menu, whatever order the pages were added in:
 	 * Overview, Theme builder, Templates, Form messages, Move from
-	 * Elementor (only while Elementor is active), then Help. WordPress's own lists of
+	 * Elementor (only while Elementor is active), then Help. Form messages
+	 * (and Kbroo Studio itself) show a blue count of unread messages. WordPress's own lists of
 	 * templates and form messages are left out of the menu: their pages
 	 * here link to them as "List view".
 	 */
@@ -144,7 +146,51 @@ final class Admin {
 				return ( false === $x ? 99 : $x ) <=> ( false === $y ? 99 : $y );
 			}
 		);
+		$unread = current_user_can( 'manage_options' ) ? Forms::unread_count() : 0;
+		if ( $unread ) {
+			foreach ( $items as $i => $item ) {
+				if ( FormsAdmin::PAGE === $item[2] ) {
+					$items[ $i ][0] .= ' ' . self::unread_bubble( $unread );
+				}
+			}
+			$this->badge_top_level( $unread );
+		}
 		$submenu[ self::MENU ] = $items; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Reordering our own menu.
+	}
+
+	/**
+	 * The blue circle with the number of unread form messages, in
+	 * WordPress's own menu bubble markup (so it sits like the Updates and
+	 * Comments counts) with a class that makes it blue, see menu_css().
+	 */
+	public static function unread_bubble( int $count ): string {
+		return sprintf(
+			'<span class="awaiting-mod kbroo-unread count-%1$d"><span class="pending-count" aria-hidden="true">%1$d</span><span class="screen-reader-text">%2$s</span></span>',
+			$count,
+			/* translators: %d: number of messages. */
+			esc_html( sprintf( _n( '%d unread form message', '%d unread form messages', $count, 'kbroo-studio' ), $count ) )
+		);
+	}
+
+	/** The same count on Kbroo Studio itself, for when the menu is closed. */
+	private function badge_top_level( int $unread ): void {
+		global $menu;
+		foreach ( (array) $menu as $i => $item ) {
+			if ( self::MENU === ( $item[2] ?? '' ) ) {
+				$menu[ $i ][0] .= ' ' . self::unread_bubble( $unread ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Our own menu item.
+			}
+		}
+	}
+
+	/**
+	 * Blue instead of WordPress's red for the unread count. Printed on every
+	 * admin screen, because the menu is on every admin screen.
+	 */
+	public function menu_css(): void {
+		if ( ! current_user_can( 'manage_options' ) || ! Forms::unread_count() ) {
+			return;
+		}
+		echo '<style id="kbroo-unread-css">#adminmenu .awaiting-mod.kbroo-unread{background-color:#2271b1;color:#fff}</style>' . "\n";
 	}
 
 	/**

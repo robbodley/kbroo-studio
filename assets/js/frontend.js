@@ -519,6 +519,36 @@
 
 	/* Forms -------------------------------------------------------------- */
 
+	// Google reCAPTCHA: its script is loaded once, the first time a form
+	// with reCAPTCHA turned on is set up; callbacks wait until it is ready.
+	var recaptchaWaiting = [];
+	var recaptchaLoading = false;
+
+	function withRecaptcha( captcha, callback ) {
+		if ( window.grecaptcha && window.grecaptcha.ready && ! recaptchaWaiting.length && recaptchaLoading !== 'loading' ) {
+			window.grecaptcha.ready( callback );
+			return;
+		}
+		recaptchaWaiting.push( callback );
+		if ( recaptchaLoading ) {
+			return;
+		}
+		recaptchaLoading = 'loading';
+		window.kbrooRecaptchaLoaded = function () {
+			recaptchaLoading = 'done';
+			var waiting = recaptchaWaiting;
+			recaptchaWaiting = [];
+			waiting.forEach( function ( fn ) {
+				window.grecaptcha.ready( fn );
+			} );
+		};
+		var script = document.createElement( 'script' );
+		script.src = 'https://www.google.com/recaptcha/api.js?onload=kbrooRecaptchaLoaded&render=' + encodeURIComponent( captcha.version === 'v3' ? captcha.key : 'explicit' );
+		script.async = true;
+		script.defer = true;
+		document.head.appendChild( script );
+	}
+
 	function initForm( form ) {
 		if ( form.kbrooForm ) {
 			return;
@@ -530,6 +560,32 @@
 		} catch ( e ) {}
 		var message = form.querySelector( '.kbroo-form__message' );
 		var button = form.querySelector( '[type=submit]' );
+		var captchaBox = form.querySelector( '[data-kbroo-recaptcha]' );
+		var captcha = null;
+		var captchaId = null;
+		if ( captchaBox ) {
+			try {
+				captcha = JSON.parse( captchaBox.getAttribute( 'data-kbroo-recaptcha' ) );
+			} catch ( e ) {}
+		}
+		if ( captcha && window.KbrooStudio.editor ) {
+			// No calls to Google from the editor: say where it will be instead.
+			captchaBox.textContent = captchaBox.getAttribute( 'data-kbroo-recaptcha-note' ) || '';
+			captchaBox.classList.add( 'is-placeholder' );
+			captcha = null;
+		} else if ( captcha ) {
+			withRecaptcha( captcha, function () {
+				if ( captcha.version === 'v2' && captchaId === null ) {
+					captchaId = window.grecaptcha.render( captchaBox, { sitekey: captcha.key } );
+				}
+			} );
+		}
+
+		function resetCaptcha() {
+			if ( captchaId !== null && window.grecaptcha ) {
+				window.grecaptcha.reset( captchaId );
+			}
+		}
 
 		function show( text, ok ) {
 			message.textContent = text || '';
@@ -563,6 +619,22 @@
 			data.append( 'kbroo_ajax', '1' );
 			button.disabled = true;
 			form.classList.add( 'is-sending' );
+			if ( captcha && captcha.version === 'v3' ) {
+				// A fresh token for each send: they only last two minutes.
+				withRecaptcha( captcha, function () {
+					window.grecaptcha.execute( captcha.key, { action: captcha.action } ).then( function ( token ) {
+						data.set( 'g-recaptcha-response', token );
+						send( data );
+					}, function () {
+						send( data );
+					} );
+				} );
+				return;
+			}
+			send( data );
+		} );
+
+		function send( data ) {
 			// form.action would be the hidden input named "action".
 			fetch( form.getAttribute( 'action' ), { method: 'POST', body: data, credentials: 'same-origin' } )
 				.then( function ( response ) {
@@ -574,6 +646,11 @@
 						return;
 					}
 					show( result.message, result.success );
+					// A version 2 tick is used up once Google has checked it,
+					// which happens after the fields pass.
+					if ( result.success || ! Object.keys( result.errors || {} ).length ) {
+						resetCaptcha();
+					}
 					if ( result.success ) {
 						form.reset();
 						return;
@@ -605,7 +682,7 @@
 					button.disabled = false;
 					form.classList.remove( 'is-sending' );
 				} );
-		} );
+		}
 	}
 
 	/* Lightbox ----------------------------------------------------------- */

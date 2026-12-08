@@ -2659,3 +2659,8 @@ body.kbroo-template-canvas {
 	text-align: center;
 	text-transform: uppercase;
 }
+
+/* Form reCAPTCHA: the version 2 tick box sits above the button; version 3
+   has nothing to show. In the editor, a note says where it goes. */
+.kbroo-form__recaptcha--v3:not(.is-placeholder) { display: none; }
+.kbroo-form__field--recaptcha.is-placeholder { font-size: 13px; opacity: 0.7; padding: 8px 10px; border: 1px dashed currentColor; }

@@ -13,6 +13,7 @@ namespace KbrooStudio\Widgets;
 use KbrooStudio\ControlGroups;
 use KbrooStudio\Forms;
 use KbrooStudio\Frontend;
+use KbrooStudio\Recaptcha;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -57,6 +58,7 @@ class Form extends Widget {
 		$email_2 = array( 'section' => __( 'Second email', 'kbroo-studio' ) );
 		$second  = array( 'condition' => array( 'email_2' => 'yes' ) ) + $email_2;
 		$after   = array( 'section' => __( 'After sending', 'kbroo-studio' ) );
+		$spam    = array( 'section' => __( 'Spam protection', 'kbroo-studio' ) );
 		$texts   = array( 'section' => __( 'Messages', 'kbroo-studio' ) );
 		$style   = function ( string $section ) {
 			return array(
@@ -382,6 +384,21 @@ class Form extends Widget {
 					'label' => __( 'Go to this page after sending', 'kbroo-studio' ),
 				),
 
+				'recaptcha'         => $spam + array(
+					'type'        => 'switcher',
+					'label'       => __( 'Use Google reCAPTCHA', 'kbroo-studio' ),
+					'default'     => '',
+					'description' => Recaptcha::ready()
+						? __( 'Each message is checked with Google before it is sent. The keys and version are under Kbroo Studio > Form messages > reCAPTCHA.', 'kbroo-studio' )
+						: __( 'Add your reCAPTCHA keys under Kbroo Studio > Form messages > reCAPTCHA first. Until then the form works without it.', 'kbroo-studio' ),
+				),
+				'recaptcha_message' => $spam + array(
+					'type'        => 'text',
+					'label'       => __( 'Refused by reCAPTCHA', 'kbroo-studio' ),
+					'default'     => __( 'Please confirm you are not a robot and try again.', 'kbroo-studio' ),
+					'condition'   => array( 'recaptcha' => 'yes' ),
+				),
+
 				'success_message'        => $texts + array(
 					'type'    => 'text',
 					'label'   => __( 'Sent', 'kbroo-studio' ),
@@ -574,6 +591,21 @@ class Form extends Widget {
 		$names   = self::field_names( $fields );
 		foreach ( $fields as $field ) {
 			$html .= $this->render_field( $field, $names[ (string) ( $field['_id'] ?? '' ) ] ?? self::field_name( $field ), $form_id, $labels, 'yes' === $settings['mark_required'] );
+		}
+
+		// reCAPTCHA: frontend.js loads Google's script and fills this in.
+		$recaptcha = 'yes' === ( $settings['recaptcha'] ?? '' ) ? Recaptcha::for_browser() : null;
+		if ( $recaptcha ) {
+			$html .= sprintf(
+				'<div class="kbroo-form__field kbroo-form__field--recaptcha kbroo-form__recaptcha--%1$s" data-kbroo-recaptcha="%2$s" data-kbroo-recaptcha-note="%3$s"></div>',
+				esc_attr( $recaptcha['version'] ),
+				esc_attr( (string) wp_json_encode( $recaptcha ) ),
+				esc_attr(
+					'v2' === $recaptcha['version']
+						? __( 'The "I\'m not a robot" box shows here on the live page.', 'kbroo-studio' )
+						: __( 'Protected by reCAPTCHA: Google checks each message on the live page.', 'kbroo-studio' )
+				)
+			);
 		}
 
 		$button_size = in_array( $settings['button_size'], array( 'xs', 'sm', 'md', 'lg', 'xl' ), true ) ? $settings['button_size'] : 'sm';

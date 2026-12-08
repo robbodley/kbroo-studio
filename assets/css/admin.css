@@ -91,3 +91,11 @@
 .kbroo-ui__help-list li { margin-bottom: 6px; }
 .kbroo-ui__card-body kbd { font-size: 11px; padding: 1px 4px; }
 .kbroo-ui__help-version { color: #646970; font-size: 12px; }
+
+/* Form messages: unread messages and the reCAPTCHA settings */
+.kbroo-ui__messages tr.is-unread td:first-child { box-shadow: inset 3px 0 0 #2271b1; }
+.kbroo-ui__new { display: inline-block; margin-right: 6px; padding: 0 7px; border-radius: 9px; background: #2271b1; color: #fff; font-size: 11px; line-height: 18px; vertical-align: 1px; }
+.kbroo-ui__grid--single { grid-template-columns: minmax(0, 900px); }
+.kbroo-ui__form { margin: 0; }
+.kbroo-ui__form th { width: 180px; padding-left: 0; }
+.kbroo-ui__card-foot .button { margin-left: 4px; }
