@@ -8,8 +8,12 @@
  * outside service: a hidden trap field, a signed time stamp (forms sent
  * within a few seconds of loading are refused) and a limit per visitor.
  *
+ * Forms can also use Google reCAPTCHA (see Recaptcha), checked here before
+ * anything is sent.
+ *
  * Saved messages are a private post type listed under Kbroo Studio > Form messages
- * for administrators.
+ * for administrators. A new message is marked unread until it is opened;
+ * the menu shows how many are waiting.
  *
  * @package KbrooStudio
  */
@@ -34,6 +38,9 @@ final class Forms {
 	/** Most submissions per visitor per 10 minutes. */
 	const RATE_LIMIT = 5;
 
+	/** Meta key on a message nobody has opened yet. */
+	const UNREAD = '_kbroo_unread';
+
 	/** Most characters kept per field. */
 	const MAX_LENGTH = 5000;
 
@@ -51,6 +58,56 @@ final class Forms {
 		add_action( 'add_meta_boxes_' . self::POST_TYPE, array( $this, 'meta_boxes' ) );
 		add_filter( 'manage_' . self::POST_TYPE . '_posts_columns', array( $this, 'columns' ) );
 		add_action( 'manage_' . self::POST_TYPE . '_posts_custom_column', array( $this, 'column' ), 10, 2 );
+		add_action( 'current_screen', array( $this, 'mark_read_on_open' ) );
+	}
+
+	/** @var int|null Unread messages, counted once per request. */
+	private static $unread = null;
+
+	/** How many saved messages nobody has opened yet. */
+	public static function unread_count(): int {
+		if ( null === self::$unread ) {
+			$query        = new \WP_Query(
+				array(
+					'post_type'              => self::POST_TYPE,
+					'post_status'            => 'private',
+					'posts_per_page'         => 1,
+					'fields'                 => 'ids',
+					'meta_key'               => self::UNREAD, // phpcs:ignore WordPress.DB.SlowDBQuery
+					'update_post_meta_cache' => false,
+					'update_post_term_cache' => false,
+				)
+			);
+			self::$unread = (int) $query->found_posts;
+		}
+		return self::$unread;
+	}
+
+	public static function is_unread( int $post_id ): bool {
+		return '' !== (string) get_post_meta( $post_id, self::UNREAD, true );
+	}
+
+	public static function mark_read( int $post_id ): void {
+		if ( delete_post_meta( $post_id, self::UNREAD ) ) {
+			self::$unread = null;
+		}
+	}
+
+	/**
+	 * Opening a message marks it read. This runs before the admin menu is
+	 * drawn, so the count there is already one less.
+	 *
+	 * @param \WP_Screen $screen The screen being loaded.
+	 */
+	public function mark_read_on_open( $screen ): void {
+		if ( ! $screen || 'post' !== $screen->base || self::POST_TYPE !== $screen->post_type ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only marks a message read for someone allowed to read it.
+		$id = absint( $_GET['post'] ?? 0 );
+		if ( $id && self::POST_TYPE === get_post_type( $id ) && current_user_can( 'edit_post', $id ) ) {
+			self::mark_read( $id );
+		}
 	}
 
 	public function register_post_type(): void {
@@ -165,6 +222,16 @@ final class Forms {
 		list( $values, $errors ) = self::validate( $settings, $raw );
 		if ( $errors ) {
 			$this->respond( $ajax, $post, $form_id, false, $settings['invalid_message'], $errors );
+		}
+		// After the fields are checked: a version 2 tick is only good once,
+		// so a typo does not mean ticking the box again.
+		if ( 'yes' === ( $settings['recaptcha'] ?? '' ) && Recaptcha::ready() ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked with Google below.
+			$answer = sanitize_text_field( wp_unslash( $_POST['g-recaptcha-response'] ?? '' ) );
+			$ip     = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+			if ( ! Recaptcha::verify( $answer, $ip ) ) {
+				$this->respond( $ajax, $post, $form_id, false, '' !== trim( (string) ( $settings['recaptcha_message'] ?? '' ) ) ? $settings['recaptcha_message'] : __( 'Please confirm you are not a robot and try again.', 'kbroo-studio' ) );
+			}
 		}
 		// Only valid messages count towards the limit, so fixing a typo is never blocked.
 		if ( ! $this->within_rate_limit() ) {
@@ -356,6 +423,7 @@ final class Forms {
 		update_post_meta( $id, '_kbroo_fields', wp_slash( wp_json_encode( $values ) ) );
 		update_post_meta( $id, '_kbroo_source', array( 'post' => $post->ID, 'form' => $form_id ) );
 		update_post_meta( $id, '_kbroo_email_sent', $sent ? 'yes' : 'no' );
+		update_post_meta( $id, self::UNREAD, time() );
 	}
 
 	/**
